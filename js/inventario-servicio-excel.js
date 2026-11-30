@@ -11,7 +11,8 @@ export const CAMPOS_SERVICIO_EXCEL = [
   ["fechaIngreso","Fecha de ingreso (referencia)",["fechaingreso","fechadeingreso","fechaingresoainventario"]],
   ["recibio","Quién recibe (referencia)",["quienrecibe","recibe","recibidopor","receptor"]],
   ["fechaRetiro","Fecha de retiro (referencia)",["fecharetiro","fechaderetiro","fecharetirodeinventario"]],
-  ["retira","Quién retira (referencia)",["quienretira","retira","retiradopor"]]
+  ["retira","Quién retira (referencia)",["quienretira","retira","retiradopor"]],
+  ["ubicacion","Ubicación",["ubicacion","ubicacionfisica","estante"]]
 ];
 export function detectarColumnasServicio(fila) {
   return Object.fromEntries(CAMPOS_SERVICIO_EXCEL.map(([campo,,aliases])=>[campo,fila.findIndex(c=>aliases.includes(clave(c)))]));
@@ -39,7 +40,7 @@ export function analizarFilasServicio(filas,mapeo,{filaInicial=2}={}) {
       errores.push({numero,mensaje:faltantes.length?`Falta ${faltantes.join(", ")}`:"Cantidad inválida: utiliza unidades enteras mayores que cero"});continue;
     }
     if(["cliente","os","equipo","serie"].some(c=>registro[c].length>180) || registro.np.length>100 || registro.descripcion.length>300 ||
-      ["fechaRecepcion","fechaIngreso","recibio","fechaRetiro","retira"].some(c=>registro[c].length>180)){
+      ["fechaRecepcion","fechaIngreso","recibio","fechaRetiro","retira","ubicacion"].some(c=>registro[c].length>180)){
       errores.push({numero,mensaje:"Uno de los textos supera el largo permitido"});continue;
     }
     validas.push({...registro,cantidad,numero});
@@ -58,10 +59,12 @@ export async function prepararImportacionServicio(registros,{empresaId,sucursalI
   const ordenes=[];
   for(const [key,filas] of grupos){
     if(filas.length>100)throw Error(`La OS ${filas[0].os} supera los 100 repuestos permitidos.`);
+    const ubicaciones=[...new Set(filas.map(f=>f.ubicacion || "").filter(Boolean))];
+    if(ubicaciones.length>1)throw Error(`La OS ${filas[0].os} tiene distintas ubicaciones. Usa una ubicación por OS.`);
     const r=filas[0],ordenId="excel-"+(await hash(JSON.stringify([empresaId,sucursalId,key]))).slice(0,48);
     const items=filas.map(f=>({np:f.np,descripcion:f.descripcion,cantidad:f.cantidad})).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
     const detalle=[];for(const [i,item] of items.entries())detalle.push({...item,id:"i-"+(await hash(JSON.stringify([item,i]))).slice(0,40)});
-    ordenes.push({accion:"crear",ordenId,cliente:r.cliente,os:r.os,equipo:r.equipo,serie:r.serie,items:detalle,
+    ordenes.push({accion:"crear",ordenId,ubicacion:ubicaciones[0] || "",cliente:r.cliente,os:r.os,equipo:r.equipo,serie:r.serie,items:detalle,
       referenciaExcel:{archivo,hoja,filas:filas.map(f=>Object.fromEntries(["numero","fechaRecepcion","fechaIngreso","recibio","fechaRetiro","retira"].map(k=>[k,f[k]])))}});
   }
   return ordenes;

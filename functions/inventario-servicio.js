@@ -9,8 +9,9 @@ function resumenServicio(items) {
   const esperado = items.reduce((n, i) => n + i.cantidad, 0);
   const recibido = items.reduce((n, i) => n + i.recibido, 0);
   const retirado = items.reduce((n, i) => n + i.retirado, 0);
-  return { esperado, recibido, retirado, disponible: recibido - retirado,
-    estado: !recibido ? "Pendiente de recepción" : retirado === recibido && recibido === esperado ? "Retirado" :
+  const devueltoUtilizable=items.reduce((n,i)=>n+(i.devueltoUtilizable||0),0), devueltoDanado=items.reduce((n,i)=>n+(i.devueltoDanado||0),0);
+  return { esperado, recibido, retirado, devueltoUtilizable, devueltoDanado, disponible: recibido - retirado + devueltoUtilizable,
+    estado: !recibido ? "Pendiente de recepción" : retirado-devueltoUtilizable === recibido && recibido === esperado ? "Retirado" :
       retirado > 0 ? "Retiro parcial" : "Disponible" };
 }
 
@@ -33,9 +34,9 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
   if (!idValido(datos.ordenId)) fallo("invalid-argument", "La orden no es válida.");
   const ordenRef = db.collection("inventarioServicio").doc(datos.ordenId);
   const accion = datos.accion;
-  const movimiento = ["recibir","retirar"].includes(accion);
-  if (!movimiento && !["crear","editar"].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
-  if (movimiento && usuario.rol !== "bodeguero") {
+  const movimiento = ["recibir","retirar","devolver"].includes(accion);
+  if (!movimiento && !["crear","editar","ubicar"].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
+  if ((movimiento || accion === "ubicar") && usuario.rol !== "bodeguero") {
     fallo("permission-denied", "Tu perfil no puede realizar esta operación.");
   }
   if (movimiento && !idValido(datos.movimientoId)) fallo("invalid-argument", "El movimiento no es válido.");
@@ -50,14 +51,15 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     if (!Array.isArray(datos.rutas) || !datos.rutas.length || datos.rutas.length > 10 || new Set(datos.rutas).size !== datos.rutas.length) {
       fallo("invalid-argument", "Adjunta entre 1 y 10 evidencias del movimiento.");
     }
-    if (accion === "recibir") {
-      const fecha = datos.fechaRecepcion;
+    if (accion === "devolver" && (!idValido(datos.retiroId) || !texto(datos.devuelveNombre,180) || !texto(datos.motivo,500) || !["utilizable","danado"].includes(datos.estadoDevolucion))) fallo("invalid-argument", "Completa retiro de origen, quién devuelve, motivo y estado del repuesto.");
+    if (["recibir","devolver"].includes(accion)) {
+      const fecha = accion === "recibir" ? datos.fechaRecepcion : datos.fechaDevolucion;
       const valida = typeof fecha === "string" && /^\d{4}-\d{2}-\d{2}$/.test(fecha) &&
         Number.isFinite(Date.parse(fecha)) && new Date(fecha).toISOString().slice(0,10) === fecha;
       const hoyChile = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit"}).format(ahora);
-      if (!valida || fecha > hoyChile || fecha < "2000-01-01") fallo("invalid-argument", "La fecha real de recepción no puede estar en el futuro.");
+      if (!valida || fecha > hoyChile || fecha < "2000-01-01") fallo("invalid-argument", "La fecha del movimiento debe ser válida y no puede estar en el futuro.");
     }
-    huella = crypto.createHash("sha256").update(JSON.stringify({accion,lineas:datos.lineas,rutas:datos.rutas,fechaRecepcion:datos.fechaRecepcion || "",retiraId:datos.retiraId || ""})).digest("hex");
+    huella = crypto.createHash("sha256").update(JSON.stringify({accion,lineas:datos.lineas,rutas:datos.rutas,fechaRecepcion:datos.fechaRecepcion || "",retiraId:datos.retiraId || "",...(accion === "devolver" ? {retiroId:datos.retiroId,devuelveNombre:texto(datos.devuelveNombre,180),motivo:texto(datos.motivo,500),estadoDevolucion:datos.estadoDevolucion,fechaDevolucion:datos.fechaDevolucion} : {})})).digest("hex");
     const prefijo = `empresas/${usuario.empresaId}/inventarioServicio/${usuario.sucursalId}/${datos.ordenId}/${datos.movimientoId}/`;
     for (const ruta of datos.rutas) {
       if (typeof ruta !== "string" || !ruta.startsWith(prefijo) || !ruta.slice(prefijo.length) || ruta.slice(prefijo.length).includes("/") || ruta.split("/").some(p=>[".",".."].includes(p))) {
@@ -84,6 +86,13 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     }
     const orden=ordenSnap.data();
     if (ordenSnap.exists && (orden.empresaId !== usuario.empresaId || orden.sucursalId !== usuario.sucursalId)) fallo("permission-denied", "La OS pertenece a otra empresa o sucursal.");
+    if (accion === "ubicar") {
+      if (!ordenSnap.exists) fallo("not-found","La OS no existe.");
+      if (datos.version !== orden.version) fallo("failed-precondition","La OS cambió. Recarga sus datos.");
+      if (!texto(datos.ubicacion,180)) fallo("invalid-argument","Indica una ubicación.");
+      tx.update(ordenRef,{ubicacion:texto(datos.ubicacion,180),ubicacionAnterior:orden.ubicacion || "",ubicacionActualizadaPor:usuario.uid,fechaUbicacion:ahora,version:orden.version+1,fechaActualizacion:ahora});
+      return {ok:true,ordenId:datos.ordenId};
+    }
     if (accion === "crear" || accion === "editar") {
       const identificacion = Object.fromEntries(["cliente","os","equipo","serie"].map(k=>[k,texto(datos[k],180)]));
       if (Object.values(identificacion).some(v=>!v)) fallo("invalid-argument", "Completa cliente, OS, equipo y serie.");
@@ -108,7 +117,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       if (accion === "editar" && (!ordenSnap.exists || datos.version !== orden.version)) fallo("failed-precondition", "La OS cambió. Recarga sus datos antes de editar.");
       if (accion === "editar" && orden.items.some(i=>i.recibido>0 || i.retirado>0)) fallo("failed-precondition", "La OS ya tiene movimientos. Sus datos se conservan para mantener la trazabilidad.");
       const items=nuevos.map(i=>({...i,recibido:0,retirado:0}));
-      tx.set(ordenRef,{...identificacion,empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,items,...resumenServicio(items),
+      tx.set(ordenRef,{...identificacion,ubicacion:texto(datos.ubicacion,180),empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,items,...resumenServicio(items),
         version:(orden?.version || 0)+1,creadoPor:orden?.creadoPor || usuario.uid,fechaIngreso:orden?.fechaIngreso ?? ahora,
         ...(referenciaExcel ? {referenciaExcel} : orden?.referenciaExcel ? {referenciaExcel:orden.referenciaExcel} : {}),
         actualizadoPor:usuario.uid,fechaActualizacion:ahora});
@@ -128,19 +137,37 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       if (!snap.exists || retira.activo !== true || retira.empresaId !== usuario.empresaId || retira.sucursalId !== usuario.sucursalId ||
         !["tecnico","supervisor","jefe_taller"].includes(retira.rol)) fallo("permission-denied", "El trabajador debe estar activo y pertenecer a esta sucursal.");
     }
+    let retiroRef, retiroOrigen;
+    if (accion === "devolver") {
+      retiroRef=db.collection("inventarioServicioMovimientos").doc(`${datos.ordenId}_${datos.retiroId}`);
+      const snap=await tx.get(retiroRef);retiroOrigen=snap.data();
+      if (!snap.exists || retiroOrigen.tipo!=="retiro" || retiroOrigen.ordenId!==datos.ordenId || retiroOrigen.empresaId!==usuario.empresaId || retiroOrigen.sucursalId!==usuario.sucursalId) fallo("permission-denied","El retiro no corresponde a esta OS y sucursal.");
+      const fechaRetiroChile=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit"}).format(retiroOrigen.fechaRetiro);
+      if (datos.fechaDevolucion < fechaRetiroChile) fallo("invalid-argument","La devolución no puede ser anterior al retiro.");
+    }
+    const devueltas={...(retiroOrigen?.cantidadesDevueltas || {})};
     const items=orden.items.map(i=>({...i}));
     const lineas=datos.lineas.map(l=>{
       const i=items.find(i=>i.id===l.itemId);
-      if (!i || l.cantidad > (accion === "recibir" ? i.cantidad-i.recibido : i.recibido-i.retirado)) fallo("failed-precondition", "La cantidad supera lo pendiente de recepción o lo disponible para retiro. Actualiza la OS.");
+      if (accion === "devolver") {
+        const original=retiroOrigen.lineas.find(x=>x.itemId===l.itemId);
+        if (!i || !original || l.cantidad > original.cantidad-(devueltas[l.itemId]||0)) fallo("failed-precondition","La cantidad supera lo pendiente de devolución de este retiro.");
+        devueltas[l.itemId]=(devueltas[l.itemId]||0)+l.cantidad;
+        const campo=datos.estadoDevolucion==="utilizable"?"devueltoUtilizable":"devueltoDanado";
+        i[campo]=(i[campo]||0)+l.cantidad;
+        return {itemId:i.id,np:i.np,descripcion:i.descripcion,cantidad:l.cantidad};
+      }
+      if (!i || l.cantidad > (accion === "recibir" ? i.cantidad-i.recibido : i.recibido-i.retirado+(i.devueltoUtilizable||0))) fallo("failed-precondition", "La cantidad supera lo pendiente de recepción o lo disponible para retiro. Actualiza la OS.");
       i[accion === "recibir" ? "recibido" : "retirado"]+=l.cantidad;
       return {itemId:i.id,np:i.np,descripcion:i.descripcion,cantidad:l.cantidad};
     });
+    if (retiroRef) tx.update(retiroRef,{cantidadesDevueltas:devueltas});
     tx.update(ordenRef,{items,...resumenServicio(items),version:orden.version+1,fechaActualizacion:ahora,actualizadoPor:usuario.uid,
-      ...(accion === "recibir" ? {ultimaRecepcion:datos.fechaRecepcion} : {ultimoRetiro:ahora})});
+      ...(accion === "recibir" ? {ultimaRecepcion:datos.fechaRecepcion} : accion === "retirar" ? {ultimoRetiro:ahora,ultimoRetiraNombre:nombre(retira)} : {ultimaDevolucion:ahora})});
     tx.set(movRef,{ordenId:datos.ordenId,movimientoId:datos.movimientoId,empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,
-      tipo:accion === "recibir" ? "recepcion" : "retiro",lineas,evidencias,fechaRegistro:ahora,
+      tipo:accion === "recibir" ? "recepcion" : accion === "retirar" ? "retiro" : "devolucion",lineas,evidencias,fechaRegistro:ahora,
       ...(accion === "recibir" ? {fechaRecepcion:datos.fechaRecepcion,recibidoPor:usuario.uid,recibidoPorNombre:nombre(perfil)} :
-        {fechaRetiro:ahora,retiraId:datos.retiraId,retiraNombre:nombre(retira)}),
+        accion === "retirar" ? {fechaRetiro:ahora,retiraId:datos.retiraId,retiraNombre:nombre(retira)} : {retiroId:datos.retiroId,devuelveNombre:texto(datos.devuelveNombre,180),motivo:texto(datos.motivo,500),estadoDevolucion:datos.estadoDevolucion,fechaDevolucion:datos.fechaDevolucion,os:orden.os,recibidoPor:usuario.uid,recibidoPorNombre:nombre(perfil)}),
       registradoPor:usuario.uid,registradoPorNombre:nombre(perfil),huella});
     return {ok:true,ordenId:datos.ordenId,movimientoId:datos.movimientoId};
   });

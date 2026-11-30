@@ -1,5 +1,19 @@
 # Inventario: Taller y Servicio
 
+## Ampliación local del 29 de noviembre de 2026
+
+Ubicación física por OS, opcional en el alta y Excel (columna Ubicación). Cada OS usa una ubicación común; se rechazan ubicaciones distintas dentro de la misma OS importada. Bodega puede cambiarla después de registrar movimientos, con control de versión y registro de la ubicación anterior, responsable y fecha del último cambio. No se modifica el saldo. Los registros anteriores se muestran sin ubicación hasta completarla.
+
+El listado muestra ubicación y responsable del último retiro nuevo. Los retiros anteriores conservan responsable y evidencias en el historial; no se inventa su resumen. El detalle de repuestos distingue devoluciones utilizables y dañadas, además de disponibilidad.
+
+Cada retiro del historial ofrece a Bodega Registrar devolución. El formulario identifica OS y retiro original, quién devuelve (nombre, precargado desde quien retiró), fecha, motivo, estado utilizable o dañado, cantidades y entre 1 y 10 evidencias. El usuario receptor queda tomado del perfil autenticado. Una devolución solo puede incluir líneas de ese retiro, no superar lo entregado menos las devoluciones previas ni ser anterior al retiro o posterior al día actual de Chile. Registrar por separado las cantidades utilizables y dañadas.
+
+Las devoluciones utilizables aumentan disponibilidad; las dañadas quedan contabilizadas por separado. Los retiros permanecen como cantidades históricas acumuladas. Fórmula: disponible = recibido - retirado + devuelto utilizable. Por ello, después de devolver y volver a entregar, el total histórico retirado puede superar lo recibido inicialmente. La transacción añade el movimiento de devolución y actualiza saldos y contadores de devolución del retiro original; no reemplaza sus responsables, líneas ni evidencias. El mismo identificador permite reintentar sin duplicar. Los errores definitivos descartan el intento de devolución; las respuestas inciertas conservan el intento para confirmar su resultado.
+
+Permisos: devolución y cambio de ubicación solo Bodeguero, siempre dentro de su empresa y sucursal activa. Taller y los permisos de Técnico/Supervisor permanecen iguales. No se agregan colecciones, reglas ni índices. Servidor actualizado con autorización el 29 de noviembre de 2026 (Chile): gestionarInventarioServicio verificada ACTIVE, máximo 10 instancias, mínimo 0, memoria 256 MiB y tiempo máximo de 60 segundos. Publicar la interfaz mediante el flujo de GitHub Pages después de este despliegue.
+
+Validación: 252 pruebas unitarias correctas, sintaxis de Functions y construcción de producción correctas. Navegador con datos ficticios: controles de cinco perfiles de Inventario, llegada, Excel, retiros, ubicación posterior a movimientos, devolución utilizable, devolución dañada, pérdida de respuesta/reintento sin duplicar y presentación móvil; sin errores de página. No se usaron datos reales durante las pruebas. El despliegue del servidor se realizó posteriormente con autorización. No se repitió la suite de reglas, aprobada previamente hoy (203 casos), porque estas reglas no cambiaron.
+
 Implementación del 22 de noviembre de 2026. Despliegue autorizado únicamente en Firebase completado ese día (hora de Chile): seis funciones activas, reglas de Firestore y Storage verificadas contra los archivos locales y dos índices listos. No se subieron cambios a GitHub ni se publicó GitHub Pages. La interfaz nueva permanece local.
 
 Ampliación posterior autorizada y desplegada el 22 de noviembre de 2026 (hora de Chile): formulario de llegada e importación Excel para Bodeguero respaldados por `gestionarInventarioServicio`, verificada ACTIVE. Se actualizó únicamente esa función; conserva máximo 10 instancias, mínimo 0, memoria 256 MiB y tiempo máximo de 60 segundos. No se cambiaron reglas ni índices. La interfaz permanece local y la web continúa sin publicar.

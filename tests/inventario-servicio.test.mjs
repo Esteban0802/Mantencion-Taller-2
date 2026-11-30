@@ -133,3 +133,32 @@ test("el resumen distingue lo disponible de lo esperado y no considera terminado
   assert.equal(resumenServicio([{cantidad:3,recibido:2,retirado:2}]).estado,"Retiro parcial");
   assert.equal(resumenServicio([{cantidad:3,recibido:0,retirado:0}]).estado,"Pendiente de recepción");
 });
+
+test("devoluciones utilizables y dañadas conservan origen, saldo, responsables y reintentos",async()=>{
+ const e=entorno();await e.operar({...e.orden,ubicacion:"A-2"});await e.operar(e.mover("recibir","r",3));await e.operar(e.mover("retirar","t",3));
+ const devolver=(id,cantidad,estado="utilizable")=>e.mover("devolver",id,cantidad,{retiroId:"t",devuelveNombre:"Técnico",motivo:"Sobrante del servicio",estadoDevolucion:estado,fechaDevolucion:"2026-11-22"});
+ const d=devolver("d1",1);await e.operar(d);assert.equal((await e.operar(d)).repetido,true);
+ await e.operar(devolver("d2",1,"danado"));
+ let o=e.db.documentos.get("inventarioServicio/os-1");assert.equal(o.disponible,1);assert.equal(o.devueltoUtilizable,1);assert.equal(o.devueltoDanado,1);assert.equal(o.ubicacion,"A-2");
+ const m=e.db.documentos.get("inventarioServicioMovimientos/os-1_d1");assert.equal(m.retiroId,"t");assert.equal(m.os,"OS-100");assert.equal(m.recibidoPor,"bodega");assert.equal(m.devuelveNombre,"Técnico");assert.equal(m.evidencias.length,1);
+ await assert.rejects(e.operar(devolver("exceso",2)),{code:"failed-precondition"});
+ await e.operar(e.mover("retirar","t2",1));assert.equal(o.disponible,0);
+ await assert.rejects(e.operar(devolver("d3",1),"plan"),{code:"permission-denied"});
+ await assert.rejects(e.operar({...devolver("d3",1),retiroId:"r"}),{code:"permission-denied"});
+ for(const extra of [{motivo:""},{devuelveNombre:""},{rutas:[]},{fechaDevolucion:"2026-11-21"},{fechaDevolucion:"2026-11-23"},{estadoDevolucion:"otro"}])await assert.rejects(e.operar({...devolver("d3",1),...extra}));
+ const carreras=await Promise.allSettled([e.operar(devolver("d3",1)),e.operar(devolver("d4",1))]);assert.equal(carreras.filter(r=>r.status==="fulfilled").length,1);
+ assert.equal(e.db.documentos.get("inventarioServicioMovimientos/os-1_t").cantidadesDevueltas.filtro,3);
+});
+
+test("ubicación puede actualizarse por Bodega después de movimientos sin alterar saldos",async()=>{
+ const e=entorno();await e.operar(e.orden);await e.operar(e.mover("recibir","r",2));const o=e.db.documentos.get("inventarioServicio/os-1"),version=o.version;
+ await e.operar({accion:"ubicar",ordenId:"os-1",version,ubicacion:"Estante B"});assert.equal(o.ubicacion,"Estante B");assert.equal(o.disponible,2);assert.equal(o.ubicacionActualizadaPor,"bodega");
+ await assert.rejects(e.operar({accion:"ubicar",ordenId:"os-1",version,ubicacion:"A"}),{code:"failed-precondition"});
+ await assert.rejects(e.operar({accion:"ubicar",ordenId:"os-1",version:o.version,ubicacion:"A"},"plan"),{code:"permission-denied"});
+});
+
+test("Excel importa una ubicación por OS sin alterar identidad ni saldos",async()=>{
+ const filas=[["Cliente","OS","Equipo","Serie","NP","Descripción","Cantidad","Ubicación"],["C","1","GA","S","N","Filtro",2,"A-1"]];
+ const m=detectarColumnasServicio(filas[0]),a=analizarFilasServicio(filas.slice(1),m);const planes=await prepararImportacionServicio(a.validas,{empresaId:"e",sucursalId:"s",archivo:"a.xlsx",hoja:"S"});assert.equal(planes[0].ubicacion,"A-1");
+ await assert.rejects(prepararImportacionServicio([...a.validas,{...a.validas[0],ubicacion:"B"}],{empresaId:"e",sucursalId:"s",archivo:"a",hoja:"S"}),/distintas ubicaciones/);
+});
