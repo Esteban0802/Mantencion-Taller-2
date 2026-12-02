@@ -24,7 +24,8 @@ export function cerrarImagen() {
 export function comprimirImagenBlob(
     file,
     calidad = 0.72,
-    maxWidth = 1280
+    maxWidth = 1280,
+    maxHeight = Infinity
 ) {
 
     return new Promise(async (resolve, reject) => {
@@ -43,6 +44,10 @@ export function comprimirImagenBlob(
             if (width > maxWidth) {
                 height = Math.round(height * (maxWidth / width));
                 width = maxWidth;
+            }
+            if (height > maxHeight) {
+                width = Math.max(1,Math.round(width * (maxHeight / height)));
+                height = maxHeight;
             }
             canvas.width = width;
             canvas.height = height;
@@ -111,7 +116,7 @@ export async function optimizarFotoParaCarga(file, opciones = {}) {
     }
 
     try {
-        const blob = await comprimirImagenBlob(file, opciones.calidad ?? 0.72, opciones.maxWidth ?? 1280);
+        const blob = await comprimirImagenBlob(file, opciones.calidad ?? 0.72, opciones.maxWidth ?? 1280, opciones.maxHeight ?? Infinity);
         if (!blob || blob === file || blob.size >= file.size) {
             return { archivo: file, optimizado: false, bytesOriginales: file.size, bytesFinales: file.size };
         }

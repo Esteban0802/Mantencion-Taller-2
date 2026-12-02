@@ -1,5 +1,27 @@
 # Inventario: Taller y Servicio
 
+## Mejoras operativas del 1 de diciembre de 2026
+
+Filtros combinables por estado, cliente y ubicación. La búsqueda incluye OS, equipo, serie, cliente, ubicación, NP y descripción, sin distinguir acentos. Mientras se escribe solo filtra los registros cargados. Buscar en todas las OS completa el inventario de la sucursal en bloques de 100, usando el índice existente y sin descargar evidencias; es cancelable y no reutiliza resultados de otra sucursal. El resumen indica su alcance y muestra OS pendientes de completar recepción, unidades disponibles y devoluciones dañadas históricas. No equivale a un conteo físico ni a un balance de consumo en terreno.
+
+Descargar plantilla genera Excel con encabezados compatibles, sin registros ficticios. Exportar inventario consulta el ámbito completo cuando hace falta, aplica los filtros y exporta existencias por repuesto conservando códigos de texto. Desde el detalle se puede exportar todo el historial de esa OS, paginado por bloques de 100, con nombres de evidencias sin tokens de descarga.
+
+Cada retiro incluye Comprobante PDF, disponible para los perfiles autorizados a leer ese inventario. Contiene marca Vectaria, identificación de la OS, repuestos, cantidades, fecha y responsables guardados en el retiro. No declara consumo ni firma del trabajador. Las bibliotecas PDF/Excel se cargan solo al solicitarlas; producción utiliza las copias locales preparadas por el constructor.
+
+La importación sin errores cierra su formulario y muestra un resumen de confirmación. Si hay errores, permanece abierto con resultados por OS para poder reintentar. El cierre de OS, ajustes autorizados y registro de consumo se dejaron expresamente para otra instancia por decisión del usuario.
+
+Validación local: 259 pruebas unitarias correctas, sintaxis de Functions y construcción de producción correctas. Navegador: filtro por repuesto de la última página, consulta completa, exclusión de otra sucursal, filtros combinados, descarga y lectura de plantilla/Excel de inventario y movimientos, comprobante PDF, cierre automático, fallo de importación mantenido en pantalla y reintento, junto con todos los flujos anteriores y vista móvil. Las reglas no cambiaron; GitHub Actions las comprueba nuevamente al publicar. No se usaron registros reales en estos ensayos.
+
+## Optimización local del 1 de diciembre de 2026
+
+- Consultas de detalle e historial reutilizadas hasta 15 segundos, con máximo 40 entradas en memoria y claves por empresa, sucursal, OS, versión y página. No se guardan en disco. Actualizar, cambiar de ámbito, ocultar la página o completar operaciones invalida la caché. Los errores no quedan cacheados. Botón Actualizar detalle para consultar cambios de otros usuarios inmediatamente. Los saldos de cada movimiento siguen comprobándose en transacciones del servidor.
+- La lista vuelve a consultar al entrar a Servicio si pasaron 15 segundos, en lugar de conservar indefinidamente el listado. Las páginas de 20 registros y la carga bajo demanda del historial permanecen.
+- Recepción, retiro, devolución y llegada comparten validación y compresión. Se detectan archivos idénticos por SHA-256 antes y después de optimizar y se suben una sola vez dentro de una selección. Las rutas de evidencias usan hash de contenido y conservan el ámbito del movimiento. No se comparten archivos entre movimientos distintos ni se borran duplicados históricos, porque una evidencia respalda una operación concreta y sus permisos e inmutabilidad deben conservarse.
+- Evidencias nuevas de Servicio: cabecera privada de caché de navegador durante una hora. No se cambia la visibilidad ni se cachean públicamente. Los archivos históricos conservan sus metadatos; no se hizo migración. La reducción efectiva de transferencias depende del navegador, su caché y las consultas reales.
+- Se conserva calidad JPEG 0,72 y ancho máximo 1280; solo Servicio agrega altura máxima 1920 para evitar imágenes verticales desproporcionadas. No se modifica un archivo si el resultado pesa más, ni se alteran PDF. No se agregan miniaturas: el historial presenta enlaces y descarga la imagen al abrirla, por lo que generarlas ahora añadiría almacenamiento y procesamiento sin ahorrar una descarga de galería.
+
+Validación local: 256 pruebas unitarias, sintaxis de Functions y construcción correctas. Navegador con datos ficticios confirmó reapertura sin nuevas consultas, actualización manual, selección duplicada sin doble carga, fotografía vertical optimizada y los flujos anteriores (Excel, recepción, retiro, devolución utilizable/dañada y reintentos). No se cambian reglas ni índices, no se borran evidencias y no se modifican datos reales. Servidor activado el 1 de diciembre de 2026 (Chile): subirArchivoEmpresa verificada ACTIVE, mínimo 0, máximo 10 instancias, 512 MiB y 120 segundos, sin cambiar sus límites anteriores. La interfaz se publica por GitHub Pages en esta actualización. El ahorro monetario no se cuantificó con tráfico real.
+
 ## Ampliación local del 29 de noviembre de 2026
 
 Ubicación física por OS, opcional en el alta y Excel (columna Ubicación). Cada OS usa una ubicación común; se rechazan ubicaciones distintas dentro de la misma OS importada. Bodega puede cambiarla después de registrar movimientos, con control de versión y registro de la ubicación anterior, responsable y fecha del último cambio. No se modifica el saldo. Los registros anteriores se muestran sin ubicación hasta completarla.

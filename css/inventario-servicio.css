@@ -6,6 +6,7 @@
 .inventario-areas-bar>label{display:grid;gap:5px;color:#355773;font-size:13px;font-weight:700}
 .inventario-areas-bar select{padding:10px;border:1px solid #cbdbea;border-radius:10px;background:white;color:#19364c;min-width:210px}
 .servicio-inventario{color:#17344e;font-family:inherit}
+.servicio-filtros{display:flex;flex-wrap:wrap;gap:14px;margin:14px 0}.servicio-filtros label{display:grid;gap:5px;flex:1;min-width:170px;font-size:13px;color:#355773}.servicio-filtros select{width:100%}
 .servicio-cabecera,.servicio-toolbar,.servicio-os-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 .servicio-cabecera h3{font-size:22px;margin:0 0 7px}.servicio-cabecera p,.servicio-ayuda{color:#63809c;line-height:1.5;margin:5px 0 16px}
 .servicio-toolbar{margin:18px 0}.servicio-toolbar input{max-width:430px;flex:1;min-width:180px}

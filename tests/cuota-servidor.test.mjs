@@ -180,3 +180,13 @@ test("el visor muestra usado, disponible, reservas y avisos sin ocultar exceso d
   assert.doesNotMatch(renderIndicadorAlmacenamiento({}), /0 B.*usados/);
   assert.match(renderIndicadorAlmacenamiento({ ...base, maxStorageGB: 0 }), /Sin límite definido/);
 });
+
+test('las evidencias nuevas de Servicio permiten caché privada sin cambiar los otros grupos',async()=>{
+ for(const servicio of [true,false]){
+  const e=entorno();e.empresa.maxStorageGB=1;
+  e.db.documentos.set('inventarioServicio/orden',{empresaId:'e',sucursalId:'s'});e.db.documentos.set('sucursales/s',{empresaId:'e',activa:true});
+  let guardado;const bucket={name:'ensayo',file:()=>({save:async(bytes,op)=>{guardado=op.metadata;},getMetadata:async()=>[guardado]})};
+  await subirArchivoEmpresa({db:e.db,bucket,usuario:{uid:'u',activo:true,empresaId:'e',sucursalId:'s',rol:servicio?'bodeguero':'jefe_taller'},datos:{ruta:servicio?'empresas/e/inventarioServicio/s/orden/mov/evidencia.pdf':'empresas/e/inventario/s/evidencia.pdf',contentType:'application/pdf',base64:Buffer.from('%PDF-1.4').toString('base64')}});
+  assert.equal(guardado.cacheControl,servicio?'private, max-age=3600, immutable':undefined);
+ }
+});

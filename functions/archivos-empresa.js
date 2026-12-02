@@ -57,6 +57,7 @@ async function subirArchivoEmpresa({ db, bucket, usuario, datos }) {
   if (bytes.length >= maximo) fallo("invalid-argument", "El archivo supera el tamaño permitido para esta sección.");
   const hash = crypto.createHash("sha256").update(bytes).digest("hex");
   const metadata = await subirConCuota({ db, bucket, empresaId, ruta: datos.ruta, bytes, uid: usuario.uid, hash,
+    cacheControl: datos.ruta.split("/")[2] === "inventarioServicio" ? "private, max-age=3600, immutable" : undefined,
     contentType: datos.contentType, verificar: () => contexto({ db, usuario, ruta: datos.ruta }) });
   const token = String(metadata.metadata.firebaseStorageDownloadTokens).split(",")[0];
   return { url: `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(datos.ruta)}?alt=media&token=${token}` };

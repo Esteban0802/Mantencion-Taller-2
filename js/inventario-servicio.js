@@ -1,10 +1,12 @@
+import {filtrarServicio,resumenInventarioServicio,filasInventarioServicio,filasMovimientosServicio,cargarPDFServicio,crearComprobanteServicio} from "./inventario-servicio-informes.js?v=20261201-2";
+import {crearCacheServicio,archivosUnicosServicio,huellaArchivoServicio} from "./inventario-servicio-cache.js?v=20261201-1";
 import { app, db, storage } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js";
 import { ref } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
 import { uploadBytes, deleteObject } from "./storage-seguro.js";
 import { escaparHtml as esc, urlSegura } from "./html-seguro.js";
-import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js";
+import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js?v=20261201-1";
 import { validarFirmaArchivo } from "./file-validation.js";
 import { abrirVisorEvidencias } from "./visor-evidencias.js";
 import { cargarExcel } from "./cargar-excel.js";
@@ -20,6 +22,10 @@ const boton = (texto, atributo, secundario = false) => `<button type="button" cl
 export function iniciarInventarioServicio({ root, obtenerContexto }) {
   root.classList.add("servicio-inventario");
   let ordenes=[],cursor=null,hayMas=false,ambito="",busqueda="",solicitud=0,ocupado=false;
+  let estadoFiltro="",clienteFiltro="",ubicacionFiltro="",listaCompleta=false,explorando=false;
+  const cache=crearCacheServicio();
+  let fechaLista=0;
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)cache.limpiar();});
   const contexto=()=>obtenerContexto();
   const puedeCrear=()=>["jefe_taller","planificador","bodeguero"].includes(contexto().usuario.rol);
   const puedeMover=()=>contexto().usuario.rol === "bodeguero";
@@ -29,15 +35,23 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   function mostrarError(nodo,error){nodo.textContent=error.message || "No se pudo completar la operación. Intenta nuevamente.";}
 
   function render() {
-    const lista=ordenes.filter(o=>[o.cliente,o.os,o.equipo,o.serie].join(" ").toLocaleLowerCase("es").includes(busqueda.toLocaleLowerCase("es")));
-    root.innerHTML=`<div class="servicio-cabecera"><div><h3>Repuestos para servicio en terreno</h3><p>Recepción y entrega de repuestos, con respaldo de cada movimiento.</p></div><div class="servicio-acciones">${puedeMover()?boton("Cargar Excel","data-excel-servicio",true):""}${puedeCrear()?boton(puedeMover()?"+ Registrar llegada":"+ Preparar OS","data-crear-servicio"):""}</div></div>
-      <div class="servicio-toolbar"><input type="search" data-buscar-servicio aria-label="Buscar entre las OS cargadas de Servicio" placeholder="Buscar en las OS cargadas…" value="${esc(busqueda)}">${boton("Actualizar","data-actualizar-servicio",true)}</div>
-      <p class="servicio-ayuda">${ordenes.length} OS cargadas · ${puedeMover()?"Registra los repuestos que llegan o abre una OS para recibir y entregar cantidades parciales.":puedeCrear()?"Prepara la OS y sus cantidades esperadas. Bodega registrará las recepciones y entregas.":"Consulta de repuestos de la sucursal seleccionada."}</p>
+    const lista=filtrarServicio(ordenes,{busqueda,estado:estadoFiltro,cliente:clienteFiltro,ubicacion:ubicacionFiltro});
+    const resumen=resumenInventarioServicio(lista);
+    const opciones=(campo,actual)=>[...new Set(ordenes.map(o=>o[campo]).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}"${v===actual?' selected':''}>${esc(v)}</option>`).join('');
+    root.innerHTML=`<div class="servicio-cabecera"><div><h3>Repuestos para servicio en terreno</h3><p>Recepción y entrega de repuestos, con respaldo de cada movimiento.</p></div><div class="servicio-acciones">${puedeMover()?boton("Descargar plantilla","data-plantilla-servicio",true):""}${boton("Exportar inventario","data-exportar-servicio",true)}${puedeMover()?boton("Cargar Excel","data-excel-servicio",true):""}${puedeCrear()?boton(puedeMover()?"+ Registrar llegada":"+ Preparar OS","data-crear-servicio"):""}</div></div>
+      <div class="servicio-toolbar"><input type="search" data-buscar-servicio aria-label="Buscar OS, cliente, NP, descripción o serie" placeholder="Buscar OS, cliente, NP, descripción o serie…" value="${esc(busqueda)}">${boton("Buscar en todas las OS","data-busqueda-completa",true)}${boton("Actualizar","data-actualizar-servicio",true)}</div>
+      <div class="servicio-filtros"><label>Estado<select data-filtro-estado><option value="">Todos</option>${["Pendiente de recepción","Disponible","Retiro parcial","Retirado"].map(e=>`<option${e===estadoFiltro?" selected":""}>${e}</option>`).join("")}</select></label><label>Cliente<select data-filtro-cliente><option value="">Todos</option>${opciones("cliente",clienteFiltro)}</select></label><label>Ubicación<select data-filtro-ubicacion><option value="">Todas</option>${opciones("ubicacion",ubicacionFiltro)}</select></label></div>
+      <p class="servicio-ayuda">${lista.length} OS coinciden · ${resumen.pendientes} pendientes de recepción · ${resumen.disponibles} unidades disponibles · ${resumen.danados} dañadas devueltas. Resumen de ${listaCompleta?"todas las OS consultadas":"las OS cargadas"}.</p>
+      <p class="servicio-ayuda">${ordenes.length} OS ${listaCompleta?"consultadas en toda la sucursal":"cargadas"} · ${puedeMover()?"Registra los repuestos que llegan o abre una OS para recibir y entregar cantidades parciales.":puedeCrear()?"Prepara la OS y sus cantidades esperadas. Bodega registrará las recepciones y entregas.":"Consulta de repuestos de la sucursal seleccionada."}</p>
       <div class="servicio-lista">${lista.map(o=>`<article class="servicio-os"><div class="servicio-os-header"><div><h4>${esc(o.os)}</h4><p>${esc(o.cliente)} · ${esc(o.equipo)} · Serie ${esc(o.serie)}</p></div><span class="servicio-badge ${claseEstado(o.estado || "")}">${esc(o.estado)}</span></div>
-      <div class="servicio-os-footer"><div class="servicio-cantidades"><strong>${o.disponible || 0}</strong> disponibles · ${o.recibido || 0}/${o.esperado || 0} recibidos · ${o.retirado || 0} retirados<br><small>Ingreso al inventario: ${esc(fecha(o.fechaIngreso))}<br>Ubicación: ${esc(o.ubicacion || "Sin registrar")}<br>Último retiro: ${esc(o.ultimoRetiraNombre || "Ver historial")}</small></div>${boton("Ver repuestos y movimientos",`data-detalle-servicio="${esc(o.id)}"`,true)}</div></article>`).join("") || '<div class="servicio-vacio">No hay OS de Servicio para mostrar. Los registros de Taller se mantienen en su propia pestaña.</div>'}</div>
+      <div class="servicio-os-footer"><div class="servicio-cantidades"><strong>${o.disponible || 0}</strong> disponibles · ${o.recibido || 0}/${o.esperado || 0} recibidos · ${o.retirado || 0} retirados<br><small>Ingreso al inventario: ${esc(fecha(o.fechaIngreso))}<br>Ubicación: ${esc(o.ubicacion || "Sin registrar")}<br>Último retiro: ${esc(o.ultimoRetiraNombre || "Ver historial")}</small></div>${boton("Ver repuestos y movimientos",`data-detalle-servicio="${esc(o.id)}"`,true)}</div></article>`).join("") || `<div class="servicio-vacio">${ordenes.length?'No hay OS que coincidan con la búsqueda y los filtros.':'No hay OS de Servicio para mostrar. Los registros de Taller se mantienen en su propia pestaña.'}</div>`}</div>
       ${hayMas?`<div class="servicio-acciones">${boton("Cargar 20 OS más","data-mas-servicio",true)}</div>`:""}<p class="servicio-error" role="alert" data-error-lista></p>`;
     root.querySelector("[data-buscar-servicio]").oninput=e=>{const inicio=e.target.selectionStart;busqueda=e.target.value;render();const campo=root.querySelector("[data-buscar-servicio]");campo.focus();if(campo.type!=="search")campo.setSelectionRange(inicio,inicio);};
     root.querySelector("[data-crear-servicio]")?.addEventListener("click",()=>abrirOrden());
+    for(const [atributo,asignar] of [["estado",v=>estadoFiltro=v],["cliente",v=>clienteFiltro=v],["ubicacion",v=>ubicacionFiltro=v]])root.querySelector(`[data-filtro-${atributo}]`).onchange=e=>{asignar(e.target.value);render();};
+    root.querySelector("[data-busqueda-completa]").onclick=()=>consultaCompleta();
+    root.querySelector("[data-plantilla-servicio]")?.addEventListener("click",()=>plantilla());
+    root.querySelector("[data-exportar-servicio]").onclick=()=>exportarInventario();
     root.querySelector("[data-excel-servicio]")?.addEventListener("click",abrirExcel);
     root.querySelector("[data-actualizar-servicio]").onclick=()=>cargar({forzar:true});
     root.querySelector("[data-mas-servicio]")?.addEventListener("click",()=>cargar({mas:true}));
@@ -48,10 +62,11 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     const {empresaId,sucursalId}=contexto();
     if(!empresaId || !sucursalId){root.innerHTML='<div class="servicio-vacio">Selecciona una sucursal para consultar Servicio.</div>';ambito="";return;}
     const clave=`${empresaId}/${sucursalId}`;
-    if(ambito===clave && !mas && !forzar){render();return;}
-    if(ocupado && ambito===clave)return;
+    if(ambito===clave && !mas && !forzar && Date.now()-fechaLista<15000){render();return;}
+    if(forzar || ambito!==clave)cache.limpiar();
+    if((ocupado || explorando) && ambito===clave)return;
     const turno=++solicitud;ocupado=true;
-    if(!mas || ambito!==clave){ordenes=[];cursor=null;hayMas=false;busqueda="";}
+    if(!mas || ambito!==clave){ordenes=[];cursor=null;hayMas=false;busqueda="";listaCompleta=false;estadoFiltro="";clienteFiltro="";ubicacionFiltro="";}
     ambito=clave;
     root.innerHTML='<div class="servicio-vacio" role="status">Cargando OS de Servicio…</div>';
     try {
@@ -59,9 +74,51 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
       const snap=await getDocs(query(collection(db,"inventarioServicio"),...base));
       if(turno!==solicitud)return;
       const mapa=new Map(ordenes.map(o=>[o.id,o]));snap.docs.forEach(d=>mapa.set(d.id,{id:d.id,...d.data()}));ordenes=[...mapa.values()];
-      cursor=snap.docs.at(-1) || cursor;hayMas=snap.size===20;render();
+      fechaLista=Date.now();cursor=snap.docs.at(-1) || cursor;hayMas=snap.size===20;listaCompleta=!hayMas;render();
     } catch(error){if(turno===solicitud){ambito="";root.innerHTML='<div class="servicio-vacio"><p role="alert" data-error-lista></p><button type="button" class="btn-secondary-inventario" data-reintentar>Reintentar</button></div>';mostrarError(root.querySelector("[data-error-lista]"),error);root.querySelector("[data-reintentar]").onclick=()=>cargar({forzar:true});}}
     finally{if(turno===solicitud)ocupado=false;}
+  }
+
+  async function consultaCompleta(){
+    if(explorando || ocupado)return false;
+    if(listaCompleta)return true;
+    explorando=true;const scope=ambito,turno=solicitud;
+    const d=dialogo("Buscar en todas las OS",null,'<p>Se consultará el inventario de esta sucursal por bloques. Las evidencias no se descargan.</p><p data-progreso role="status"></p>');
+    const mapa=new Map(ordenes.map(o=>[o.id,o]));let ultimo=cursor;
+    try{
+      while(d.open){
+        d.querySelector('[data-progreso]').textContent=`${mapa.size} OS consultadas… Puedes cerrar para cancelar.`;
+        const snap=await getDocs(query(collection(db,"inventarioServicio"),...filtros(),orderBy("fechaActualizacion","desc"),...(ultimo?[startAfter(ultimo)]:[]),limit(100)));
+        if(scope!==ambito || turno!==solicitud || !d.open)return false;
+        snap.docs.forEach(x=>mapa.set(x.id,{id:x.id,...x.data()}));ultimo=snap.docs.at(-1)||ultimo;
+        if(snap.size<100){ordenes=[...mapa.values()];cursor=ultimo;hayMas=false;listaCompleta=true;fechaLista=Date.now();render();d.close();return true;}
+      }
+      return false;
+    }catch(e){if(d.open)mostrarError(d.querySelector('[data-error]'),e);return false;}finally{explorando=false;}
+  }
+  async function guardarLibro(filas,nombre,hoja){
+    const XLSX=await cargarExcel(),libro=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet(filas);
+    sheet['!cols']=filas[0].map((_,i)=>({wch:Math.min(48,Math.max(15,...filas.slice(0,100).map(f=>String(f[i]??'').length+2)))}));
+    XLSX.utils.book_append_sheet(libro,sheet,hoja);XLSX.writeFile(libro,nombre);
+  }
+  async function plantilla(){
+    try{await guardarLibro([['Cliente','OS','Equipo','Serie','NP','Descripción','Cantidad','Ubicación']],"Vectaria_Plantilla_Servicio.xlsx","Servicio");}
+    catch(e){mostrarError(root.querySelector('[data-error-lista]'),e);}
+  }
+  async function exportarInventario(){
+    try{if(!await consultaCompleta())return;const lista=filtrarServicio(ordenes,{busqueda,estado:estadoFiltro,cliente:clienteFiltro,ubicacion:ubicacionFiltro});await guardarLibro(filasInventarioServicio(lista),`Vectaria_Inventario_${hoy()}.xlsx`,"Inventario");}
+    catch(e){mostrarError(root.querySelector('[data-error-lista]'),e);}
+  }
+  async function exportarMovimientos(o){
+    const d=dialogo('Exportar movimientos',o.os,'<p role="status">Consultando historial completo de esta OS…</p>');
+    await ejecutarDialogo(d,async()=>{
+      const scope=ambito,movs=[];let cursor;
+      do{const snap=await getDocs(query(collection(db,'inventarioServicioMovimientos'),...filtros(),where('ordenId','==',o.id),orderBy('fechaRegistro','desc'),...(cursor?[startAfter(cursor)]:[]),limit(100)));
+        if(scope!==ambito)throw Error('La sucursal cambió. Abre nuevamente la OS.');
+        movs.push(...snap.docs.map(x=>x.data()));cursor=snap.size===100?snap.docs.at(-1):null;
+      }while(cursor);
+      await guardarLibro(filasMovimientosServicio(o,movs),`Vectaria_Movimientos_${o.os.replace(/[^a-z0-9_-]/gi,'_')}.xlsx`,'Movimientos');d.close();
+    });
   }
 
   function dialogo(titulo,os,contenido) {
@@ -85,18 +142,18 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   async function prepararRespaldos(archivos) {
     if(!archivos.length || archivos.length>10)throw Error("Selecciona entre 1 y 10 evidencias.");
     const preparados=[];
-    for(const a of archivos){
+    for(const a of await archivosUnicosServicio(archivos)){
       const tipo=a.type || (a.name.toLowerCase().endsWith(".pdf")?"application/pdf":"");
       if(!["image/jpeg","image/png","image/webp","image/heic","image/heif","image/avif","application/pdf"].includes(tipo) || a.size>=20*1024*1024)throw Error(`Revisa el formato y tamaño de “${a.name}”.`);
-      await validarFirmaArchivo(a,tipo);preparados.push((await optimizarFotoParaCarga(a)).archivo);
+      await validarFirmaArchivo(a,tipo);preparados.push((await optimizarFotoParaCarga(a,{maxWidth:1280,maxHeight:1920})).archivo);
     }
-    return preparados;
+    return archivosUnicosServicio(preparados);
   }
   async function cargarRespaldos(archivos,ordenId,movimientoId,{preparados=false}={}) {
     const cargas=preparados?archivos:await prepararRespaldos(archivos),rutas=[];
     try{
       for(const a of cargas){
-        const ruta=`empresas/${contexto().empresaId}/inventarioServicio/${contexto().sucursalId}/${ordenId}/${movimientoId}/${uuid()}_${a.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)}`;
+        const ruta=`empresas/${contexto().empresaId}/inventarioServicio/${contexto().sucursalId}/${ordenId}/${movimientoId}/${await huellaArchivoServicio(a)}_${a.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)}`;
         await uploadBytes(ref(storage,ruta),a,{contentType:a.type || "application/pdf"});rutas.push(ruta);
       }
     }catch(error){await Promise.allSettled(rutas.map(r=>deleteObject(ref(storage,r))));throw error;}
@@ -187,6 +244,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
               resultado.textContent=`Finalizado: ${nuevas} OS creadas, ${existentes} ya importadas y ${errores.length} con errores. Las recepciones deben confirmarse con evidencia desde el detalle de cada OS.`;
               if(errores.length)resultado.insertAdjacentHTML("beforeend",`<ul>${errores.slice(0,20).map(e=>`<li>${esc(e.os)}: ${esc(e.mensaje)}</li>`).join("")}</ul>`);
               await cargar({forzar:true});
+              if(!errores.length){d.close();await window.OverTrackUI.mostrarMensaje({titulo:"Importación completada",mensaje:`${nuevas} OS creadas y ${existentes} ya importadas. Confirma las recepciones con evidencia.`,tipo:"exito"});}
             });
           });
         }
@@ -201,7 +259,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   async function detalle(id) {
     const d=dialogo("Repuestos y movimientos",ordenes.find(o=>o.id===id)?.os,'<p role="status">Cargando detalle…</p>');
     try {
-      const snap=await getDoc(doc(db,"inventarioServicio",id));
+      const snap=await cache.leer(`${ambito}/os/${id}`,()=>getDoc(doc(db,"inventarioServicio",id)));
       if(!d.open)return;
       if(!snap.exists())throw Error("La OS ya no está disponible.");
       const o={id:snap.id,...snap.data()};
@@ -211,7 +269,9 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
         ${o.referenciaExcel?`<details class="servicio-movimiento"><summary>Origen Excel: ${esc(o.referenciaExcel.archivo)}</summary><p>Hoja ${esc(o.referenciaExcel.hoja)} · Importado por ${esc(o.referenciaExcel.importadoPorNombre)} el ${esc(fecha(o.referenciaExcel.fechaImportacion))}</p><p>Datos históricos de referencia; no sustituyen la confirmación de recepción o retiro con evidencia.</p><div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>Fila</th><th>Recepción</th><th>Ingreso</th><th>Quién recibió</th><th>Retiro</th><th>Quién retiró</th></tr></thead><tbody>${o.referenciaExcel.filas.map(f=>`<tr><td>${f.numero}</td><td>${esc(f.fechaRecepcion || "—")}</td><td>${esc(f.fechaIngreso || "—")}</td><td>${esc(f.recibio || "—")}</td><td>${esc(f.fechaRetiro || "—")}</td><td>${esc(f.retira || "—")}</td></tr>`).join("")}</tbody></table></div></details>`:""}
         <div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>Esperados</th><th>Recibidos</th><th>Retirados</th><th>Devueltos utilizables</th><th>Devueltos dañados</th><th>Ubicación</th><th>Disponibles</th></tr></thead><tbody>${o.items.map(i=>`<tr><td>${esc(i.np)}</td><td>${esc(i.descripcion)}</td><td>${i.cantidad}</td><td>${i.recibido}</td><td>${i.retirado}</td><td>${i.devueltoUtilizable||0}</td><td>${i.devueltoDanado||0}</td><td>${esc(o.ubicacion || "Sin registrar")}</td><td><strong>${i.recibido-i.retirado+(i.devueltoUtilizable||0)}</strong></td></tr>`).join("")}</tbody></table></div>
         <div class="servicio-acciones">${puedeCrear()&&!o.recibido?boton("Editar datos y repuestos","data-editar",true):""}${puedeMover()?`${boton("Cambiar ubicación","data-ubicar",true)}${boton("Registrar recepción","data-recibir",true)}${boton("Registrar retiro","data-retirar")}`:""}</div>
-        <h4 class="servicio-subtitulo">Historial de recepciones, retiros y devoluciones</h4><div data-historial></div><div class="servicio-acciones">${boton("Cargar movimientos anteriores","data-mas-historial",true)}</div><p class="servicio-error" role="alert" data-error></p>`;
+        ${boton("Actualizar detalle","data-refrescar-detalle",true)}${boton("Exportar movimientos de esta OS","data-exportar-movimientos",true)}<p class="servicio-ayuda">Las consultas recientes se reutilizan hasta 15 segundos. Actualiza para ver cambios de otros usuarios.</p><h4 class="servicio-subtitulo">Historial de recepciones, retiros y devoluciones</h4><div data-historial></div><div class="servicio-acciones">${boton("Cargar movimientos anteriores","data-mas-historial",true)}</div><p class="servicio-error" role="alert" data-error></p>`;
+      d.querySelector("[data-exportar-movimientos]").onclick=()=>exportarMovimientos(o);
+      d.querySelector("[data-refrescar-detalle]").onclick=()=>{cache.limpiar();d.close();detalle(id);};
       d.querySelector("[data-editar]")?.addEventListener("click",()=>{d.close();abrirOrden(o);});
       for(const accion of ["recibir","retirar"])d.querySelector(`[data-${accion}]`)?.addEventListener("click",()=>{d.close();abrirMovimiento(o,accion);});
       d.querySelector("[data-ubicar]")?.addEventListener("click",()=>{
@@ -223,13 +283,16 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
         if(cargando || !d.open)return;cargando=true;
         const b=d.querySelector("[data-mas-historial]");b.disabled=true;
         try{
-          const snap=await getDocs(query(collection(db,"inventarioServicioMovimientos"),...filtros(),where("ordenId","==",o.id),orderBy("fechaRegistro","desc"),...(cursorMov?[startAfter(cursorMov)]:[]),limit(20)));
+          const snap=await cache.leer(`${ambito}/mov/${o.id}/${o.version}/${cursorMov?.id || "inicio"}`,()=>getDocs(query(collection(db,"inventarioServicioMovimientos"),...filtros(),where("ordenId","==",o.id),orderBy("fechaRegistro","desc"),...(cursorMov?[startAfter(cursorMov)]:[]),limit(20))));
           if(!d.open)return;
           if(!cursorMov&&!snap.size)d.querySelector("[data-historial]").textContent="Aún no se han registrado movimientos.";
           d.querySelector("[data-historial]").insertAdjacentHTML("beforeend",snap.docs.map(doc=>{
             const m=doc.data(),recepcion=m.tipo==="recepcion",devolucion=m.tipo==="devolucion";evidencias.push(...m.evidencias);if(m.tipo==="retiro")retiros.set(m.movimientoId,m);
-            return `<article class="servicio-movimiento"><h4>${recepcion?"Recepción":devolucion?"Devolución":"Retiro"} · ${esc(fecha(recepcion?m.fechaRecepcion:devolucion?m.fechaDevolucion:m.fechaRetiro))}</h4><p>${recepcion?"Recibió: "+esc(m.recibidoPorNombre):devolucion?"Devuelve: "+esc(m.devuelveNombre):"Quién retira: "+esc(m.retiraNombre)}</p>${devolucion?`<p>OS: ${esc(o.os)} · Motivo: ${esc(m.motivo)} · Estado: ${m.estadoDevolucion==="utilizable"?"Utilizable":"Dañado"}<br>Recibió devolución: ${esc(m.recibidoPorNombre)}</p>`:""}<p>Registrado por ${esc(m.registradoPorNombre)} · ${esc(fecha(m.fechaRegistro))}</p><p>${m.lineas.map(i=>`${esc(i.np)} — ${esc(i.descripcion)}: <strong>${i.cantidad}</strong>`).join("<br>")}</p><div class="servicio-evidencias" aria-label="${recepcion?"Evidencia de recepción":devolucion?"Evidencia de devolución":"Evidencia de quien retira"}">${m.evidencias.map(e=>`<a href="${esc(urlSegura(e.url))}" ${e.tipo.startsWith("image/")?'data-imagen-servicio':'target="_blank" rel="noopener noreferrer"'}>${esc(e.nombre || "Ver evidencia")}</a>`).join("")}</div>${m.tipo==="retiro"&&puedeMover()?boton("Registrar devolución",`data-devolver="${esc(m.movimientoId)}"`,true):""}</article>`;
+            return `<article class="servicio-movimiento"><h4>${recepcion?"Recepción":devolucion?"Devolución":"Retiro"} · ${esc(fecha(recepcion?m.fechaRecepcion:devolucion?m.fechaDevolucion:m.fechaRetiro))}</h4><p>${recepcion?"Recibió: "+esc(m.recibidoPorNombre):devolucion?"Devuelve: "+esc(m.devuelveNombre):"Quién retira: "+esc(m.retiraNombre)}</p>${devolucion?`<p>OS: ${esc(o.os)} · Motivo: ${esc(m.motivo)} · Estado: ${m.estadoDevolucion==="utilizable"?"Utilizable":"Dañado"}<br>Recibió devolución: ${esc(m.recibidoPorNombre)}</p>`:""}<p>Registrado por ${esc(m.registradoPorNombre)} · ${esc(fecha(m.fechaRegistro))}</p><p>${m.lineas.map(i=>`${esc(i.np)} — ${esc(i.descripcion)}: <strong>${i.cantidad}</strong>`).join("<br>")}</p><div class="servicio-evidencias" aria-label="${recepcion?"Evidencia de recepción":devolucion?"Evidencia de devolución":"Evidencia de quien retira"}">${m.evidencias.map(e=>`<a href="${esc(urlSegura(e.url))}" ${e.tipo.startsWith("image/")?'data-imagen-servicio':'target="_blank" rel="noopener noreferrer"'}>${esc(e.nombre || "Ver evidencia")}</a>`).join("")}</div>${m.tipo==="retiro"?boton("Comprobante PDF",`data-comprobante="${esc(m.movimientoId)}"`,true):""}${m.tipo==="retiro"&&puedeMover()?boton("Registrar devolución",`data-devolver="${esc(m.movimientoId)}"`,true):""}</article>`;
           }).join(""));
+          d.querySelectorAll('[data-comprobante]').forEach(b=>b.onclick=()=>ejecutarDialogo(d,async()=>{
+            const m=retiros.get(b.dataset.comprobante),jsPDF=await cargarPDFServicio();crearComprobanteServicio(jsPDF,o,m).save(`Vectaria_Entrega_${o.os.replace(/[^a-z0-9_-]/gi,'_')}_${m.movimientoId}.pdf`);
+          }));
           d.querySelectorAll("[data-devolver]").forEach(b=>b.onclick=()=>{d.close();abrirDevolucion(o,retiros.get(b.dataset.devolver));});
           cursorMov=snap.docs.at(-1) || cursorMov;b.hidden=snap.size<20;
           d.querySelectorAll("[data-imagen-servicio]").forEach(a=>a.onclick=e=>{e.preventDefault();abrirVisorEvidencias(evidencias,a.href);});
@@ -290,22 +353,8 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
         if(!payload){
           const lineas=[...f.querySelectorAll("tr[data-item]")].map(r=>({itemId:r.dataset.item,cantidad:Number(r.querySelector("input").value)})).filter(l=>l.cantidad>0);
           if(!lineas.length)throw Error("Indica al menos una cantidad mayor que cero.");
-          const archivos=[...f.elements.evidencias.files];if(!archivos.length || archivos.length>10)throw Error("Selecciona entre 1 y 10 evidencias.");
-          const preparados=[];
-          for(const a of archivos){
-            const tipo=a.type || (a.name.toLowerCase().endsWith(".pdf")?"application/pdf":"");
-            if(!["image/jpeg","image/png","image/webp","image/heic","image/heif","image/avif","application/pdf"].includes(tipo) || a.size>=20*1024*1024)throw Error(`Revisa el formato y tamaño de “${a.name}”.`);
-            await validarFirmaArchivo(a,tipo);preparados.push((await optimizarFotoParaCarga(a)).archivo);
-          }
-          const rutas=[];
-          try{
-            for(const a of preparados){
-              const ruta=`empresas/${contexto().empresaId}/inventarioServicio/${contexto().sucursalId}/${o.id}/${movimientoId}/${uuid()}_${a.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)}`;
-              await uploadBytes(ref(storage,ruta),a,{contentType:a.type || "application/pdf"});rutas.push(ruta);
-            }
-          }catch(error){
-            await Promise.allSettled(rutas.map(r=>deleteObject(ref(storage,r))));throw error;
-          }
+          const preparados=await prepararRespaldos([...f.elements.evidencias.files]);
+          const rutas=await cargarRespaldos(preparados,o.id,movimientoId,{preparados:true});
           payload={accion,ordenId:o.id,movimientoId,lineas,rutas,...(recepcion?{fechaRecepcion:f.elements.fechaRecepcion.value}:{retiraId:f.elements.retiraId.value})};
           try{sessionStorage.setItem(clavePendiente(o.id),JSON.stringify(payload));}catch{/* La transacción también evita duplicados mientras el formulario permanece abierto. */}
         }
