@@ -55,6 +55,12 @@
 .servicio-dialog-header small{font-size:11px;color:#9cccf0;letter-spacing:.1em;overflow-wrap:anywhere}
 .servicio-cerrar{display:grid;place-items:center;width:40px;height:40px;line-height:1;font-size:23px;transition:background .15s,border-color .15s}
 .servicio-cerrar:hover{background:#ffffff24;border-color:#a3d3f5}
+.servicio-dialog .servicio-cerrar{display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:12px;border:1px solid #b5dcf16b;background:#ffffff14;color:#fff;box-shadow:0 2px 8px #03132014;transition:background .15s,border-color .15s,box-shadow .15s}
+.servicio-dialog .servicio-cerrar svg{display:block;width:24px;height:24px;pointer-events:none}
+.servicio-dialog .servicio-cerrar:hover{background:#ffffff29;border-color:#d7efffb3;box-shadow:0 3px 12px #03132026}
+.servicio-dialog .servicio-cerrar:active{background:#ffffff38}
+.servicio-dialog .servicio-cerrar:focus-visible{outline:3px solid #9bd7ff;outline-offset:4px}
+.servicio-dialog .servicio-cerrar:disabled{opacity:.45;cursor:wait}
 .servicio-dialog-body{padding:26px 30px;max-height:calc(92dvh - 112px);overflow:auto;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#b2c6d7 transparent;overscroll-behavior:contain}
 .servicio-dialog button{font-size:13px;min-height:42px;line-height:1.35}
 .servicio-detalle .servicio-identidad{background:#fff;border:1px solid #dce6ef;border-radius:15px;padding:20px 22px}

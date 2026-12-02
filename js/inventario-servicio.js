@@ -124,7 +124,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   function dialogo(titulo,os,contenido) {
     const dialog=document.createElement("dialog");dialog.className="servicio-dialog servicio-inventario";
     const tituloId="servicio-dialog-"+uuid();dialog.setAttribute("aria-labelledby",tituloId);
-    dialog.innerHTML=`<div class="servicio-dialog-header"><div><small>${esc(os || "INVENTARIO · SERVICIO")}</small><h3 id="${tituloId}">${esc(titulo)}</h3></div><button type="button" class="servicio-cerrar" aria-label="Cerrar">×</button></div><div class="servicio-dialog-body">${contenido}<p class="servicio-error" role="alert" data-error></p></div>`;
+    dialog.innerHTML=`<div class="servicio-dialog-header"><div><small>${esc(os || "INVENTARIO · SERVICIO")}</small><h3 id="${tituloId}">${esc(titulo)}</h3></div><button type="button" class="servicio-cerrar" aria-label="Cerrar" title="Cerrar ventana"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="servicio-dialog-body">${contenido}<p class="servicio-error" role="alert" data-error></p></div>`;
     document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove());
     dialog.querySelector(".servicio-cerrar").onclick=()=>dialog.close();
     dialog.showModal();return dialog;

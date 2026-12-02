@@ -39,7 +39,7 @@ async function mostrarAreaInventario(area) {
   }
   if (esServicio) {
     try {
-      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261201-3").then(m => {
+      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261201-4").then(m => {
         servicioInventario = m.iniciarInventarioServicio({ root: $("areaInventarioServicio"), obtenerContexto: () => ({usuario,empresaId,sucursalId,usuariosRetiro}) });
       }).catch(error => { cargandoServicioInventario = null; throw error; });
       await cargandoServicioInventario;
