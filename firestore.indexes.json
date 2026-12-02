@@ -253,6 +253,24 @@
         { "fieldPath": "sucursalId", "order": "ASCENDING" },
         { "fieldPath": "fechaActualizacion", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "inventarioServicio",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cierreEstado",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": [

@@ -61,6 +61,14 @@
 .servicio-dialog .servicio-cerrar:active{background:#ffffff38}
 .servicio-dialog .servicio-cerrar:focus-visible{outline:3px solid #9bd7ff;outline-offset:4px}
 .servicio-dialog .servicio-cerrar:disabled{opacity:.45;cursor:wait}
+.servicio-inventario .servicio-aviso-cierre{display:inline-flex;gap:12px;align-items:center;margin:12px 0;padding:12px 18px;background:#eef6ff;border:1px solid #b8d8f4;border-radius:12px;color:#174e7c;cursor:pointer;font:inherit;font-weight:700}
+.servicio-aviso-cierre span{border-radius:20px;padding:3px 9px;background:#123b5a;color:white;min-width:20px;text-align:center}
+.servicio-dialog textarea{box-sizing:border-box;width:100%;min-height:100px;border:1px solid #cbdbea;border-radius:10px;padding:12px;font:inherit;color:#183650;resize:vertical}
+.servicio-dialog.servicio-inventario textarea{background:#fff!important;color:#183650!important;width:100%!important;max-width:none!important;font-family:inherit!important;color-scheme:light}
+.servicio-dialog .servicio-confirmacion{display:flex;align-items:flex-start;gap:12px;line-height:1.6;margin:20px 0;font-weight:500}
+.servicio-dialog.servicio-inventario .servicio-confirmacion input[type=checkbox]{width:20px!important;min-width:20px;min-height:20px;height:20px;margin:2px 0 0;accent-color:#0b75cc}
+.servicio-dialog .btn-primary-inventario,.servicio-dialog .btn-secondary-inventario{padding:11px 16px;border-radius:10px;cursor:pointer;font:inherit;font-size:13px;border:1px solid #1686ed}
+.servicio-dialog .btn-primary-inventario{background:#0878e6;color:white}.servicio-dialog .btn-secondary-inventario{background:white;color:#086dcc}
 .servicio-dialog-body{padding:26px 30px;max-height:calc(92dvh - 112px);overflow:auto;box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#b2c6d7 transparent;overscroll-behavior:contain}
 .servicio-dialog button{font-size:13px;min-height:42px;line-height:1.35}
 .servicio-detalle .servicio-identidad{background:#fff;border:1px solid #dce6ef;border-radius:15px;padding:20px 22px}

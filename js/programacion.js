@@ -1507,6 +1507,13 @@ window.volverInventario = () => { window.location.href = "inventario.html"; };
 window.volverPanelEmpresa = () => { window.location.href = `empresa-admin.html?id=${empresaId}`; };
 window.cerrarSesionProgramacion = cerrarSesion;
 
+function iniciarAvisosCierreProgramacion(){
+    if(usuario.rol==='planificador' && moduloActivo(empresa,'inventario')){
+      const root=document.createElement('div');root.className='servicio-inventario';document.querySelector('.programacion-header').after(root);
+      import('./inventario-servicio-cierres.js?v=20261201-5').then(m=>m.iniciarBandejaCierres({usuario,empresaId,sucursalId:usuario.sucursalId}).montar(root)).catch(()=>{root.textContent='No se pudieron cargar las solicitudes de cierre. Recarga para reintentar.';});
+    }
+}
+
 async function iniciar() {
   configurarInterfaz();
   try {
@@ -1514,6 +1521,7 @@ async function iniciar() {
     if (!auth.currentUser) throw new Error("Firebase todavía no reconoce la sesión. Vuelve a iniciar sesión.");
     if (!await cargarEmpresa()) return;
     actualizarNavegacionProgramacion();
+    iniciarAvisosCierreProgramacion();
     const cargas = Promise.allSettled([
       cargarUsuariosYSucursales(),
       cargarDocumentosSheq(),

@@ -21,3 +21,8 @@ test('comprobante PDF pagina repuestos largos y no declara consumo ni firma',()=
  const m={tipo:'retiro',movimientoId:'retiro-1',fechaRetiro:Date.now(),retiraNombre:'Luis',registradoPorNombre:'Roger',lineas:Array.from({length:100},(_,i)=>({np:'NP'+i,descripcion:'Filtro de mantenimiento '.repeat(8),cantidad:2}))};
  const pdf=crearComprobanteServicio(jsPDF,orden,m);assert.ok(pdf.getNumberOfPages()>1);assert.ok(pdf.output().startsWith('%PDF'));assert.throws(()=>crearComprobanteServicio(jsPDF,orden,{tipo:'recepcion'}));
 });
+
+test('el listado activo excluye cerradas y permite filtrar solicitudes pendientes',()=>{
+ const cerrada={...orden,cerrada:true,estado:'Cerrada'},pendiente={...orden,cierreEstado:'pendiente',estado:'Retirado'};
+ assert.equal(filtrarServicio([cerrada,pendiente]).length,1);assert.deepEqual(filtrarServicio([cerrada,pendiente],{estado:'Cerrada'}),[cerrada]);assert.deepEqual(filtrarServicio([cerrada,pendiente],{estado:'Cierre pendiente'}),[pendiente]);assert.equal(filtrarServicio([pendiente],{estado:'Retirado'}).length,0);
+});

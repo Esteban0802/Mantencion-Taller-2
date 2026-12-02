@@ -2531,3 +2531,14 @@ test("un administrador de empresa no puede alterar el contador ni sus reservas",
   }
   await assertFails(setDoc(doc(db, "empresas/empresa-a/reservasAlmacenamiento/falsa"), { bytes: 0, estado: "confirmada" }));
 });
+
+test('la bandeja de cierre se consulta por empresa y sucursal y ningún cliente puede autorizar una OS directamente',async()=>{
+ await testEnv.withSecurityRulesDisabled(async c=>{
+  await setDoc(doc(c.firestore(),'inventarioServicio','cierre-propio'),{empresaId:'empresa-a',sucursalId:'sucursal-a',cierreEstado:'pendiente'});
+  await setDoc(doc(c.firestore(),'inventarioServicio','cierre-ajeno'),{empresaId:'empresa-a',sucursalId:'sucursal-a2',cierreEstado:'pendiente'});
+ });
+ const db=firestoreComo('planificador-a');
+ const snap=await assertSucceeds(getDocs(query(collection(db,'inventarioServicio'),where('empresaId','==','empresa-a'),where('sucursalId','==','sucursal-a'),where('cierreEstado','==','pendiente'))));assert.equal(snap.size,1);
+ await assertFails(getDoc(doc(db,'inventarioServicio','cierre-ajeno')));
+ for(const uid of ['planificador-a','bodeguero-a','jefe-a'])await assertFails(updateDoc(doc(firestoreComo(uid),'inventarioServicio','cierre-propio'),{cerrada:true,cierreEstado:'aprobado'}));
+});

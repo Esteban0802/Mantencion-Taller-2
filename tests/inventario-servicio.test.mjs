@@ -162,3 +162,58 @@ test("Excel importa una ubicación por OS sin alterar identidad ni saldos",async
  const m=detectarColumnasServicio(filas[0]),a=analizarFilasServicio(filas.slice(1),m);const planes=await prepararImportacionServicio(a.validas,{empresaId:"e",sucursalId:"s",archivo:"a.xlsx",hoja:"S"});assert.equal(planes[0].ubicacion,"A-1");
  await assert.rejects(prepararImportacionServicio([...a.validas,{...a.validas[0],ubicacion:"B"}],{empresaId:"e",sucursalId:"s",archivo:"a",hoja:"S"}),/distintas ubicaciones/);
 });
+
+test('cierre: solo Bodega solicita y solo Planificador de la misma sucursal resuelve con confirmación externa',async()=>{
+ const e=entorno();await e.operar(e.orden);await e.operar(e.mover('recibir','r',3));await e.operar(e.mover('retirar','t',3));
+ const solicitar={accion:'solicitarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Todo entregado para terreno',confirmacionRetiro:true};
+ await assert.rejects(e.operar(solicitar,'jefe'),{code:'permission-denied'});await assert.rejects(e.operar({...solicitar,confirmacionRetiro:false}),{code:'invalid-argument'});
+ await e.operar(solicitar);assert.equal((await e.operar(solicitar)).repetido,true);assert.equal(e.db.documentos.get('inventarioServicio/os-1').cierreEstado,'pendiente');
+ const aprobar={accion:'aprobarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Verificado con el cliente',confirmacionExterna:true};
+ await assert.rejects(e.operar(aprobar,'jefe'),{code:'permission-denied'});await assert.rejects(e.operar({...aprobar,confirmacionExterna:false},'plan'),{code:'failed-precondition'});
+ await e.operar(aprobar,'plan');assert.equal((await e.operar(aprobar,'plan')).repetido,true);
+ const o=e.db.documentos.get('inventarioServicio/os-1');assert.equal(o.estado,'Cerrada');assert.equal(o.cerrada,true);assert.equal(o.cierreResolucion.por,'plan');assert.equal(o.cierreResolucion.confirmacionExterna,true);
+ for(const accion of [e.mover('retirar','otro',1),{accion:'ubicar',ordenId:'os-1',version:o.version,ubicacion:'Otra'}])await assert.rejects(e.operar(accion),{code:'failed-precondition'});
+ assert.equal(e.db.documentos.get('inventarioServicioMovimientos/os-1_cierre_aprobado_s1').registradoPor,'plan');
+});
+
+test('cierre rechaza pendientes, devoluciones y sucursales ajenas; una devolución invalida una solicitud pendiente',async()=>{
+ const e=entorno();await e.operar(e.orden);
+ const solicitar={accion:'solicitarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Completo',confirmacionRetiro:true};
+ await assert.rejects(e.operar(solicitar),{code:'failed-precondition'});await e.operar(e.mover('recibir','r',3));await assert.rejects(e.operar(solicitar),{code:'failed-precondition'});await e.operar(e.mover('retirar','t',3));await e.operar(solicitar);
+ await e.operar(e.mover('devolver','d',1,{retiroId:'t',devuelveNombre:'Técnico',motivo:'Sobrante',estadoDevolucion:'utilizable',fechaDevolucion:'2026-11-22'}));
+ assert.equal(e.db.documentos.get('inventarioServicio/os-1').cierreEstado,'invalidada');await e.operar(e.mover('retirar','t2',1));
+ await assert.rejects(e.operar({...solicitar,solicitudId:'s2'}),{code:'failed-precondition'});
+ await assert.rejects(e.operar({accion:'aprobarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Visto',confirmacionExterna:true},'plan'),{code:'failed-precondition'});
+ const o=e.db.documentos.get('inventarioServicio/os-1');o.sucursalId='otra';await assert.rejects(e.operar({...solicitar,solicitudId:'s3'}),{code:'permission-denied'});
+});
+
+test('cierre: rechazo requiere motivo, admite nueva solicitud y evita doble resolución entre planificadores',async()=>{
+ const e=entorno();await e.operar(e.orden);await e.operar(e.mover('recibir','r',3));await e.operar(e.mover('retirar','t',3));
+ const pedir=id=>({accion:'solicitarCierre',ordenId:'os-1',solicitudId:id,observacion:'Todo retirado',confirmacionRetiro:true});await e.operar(pedir('s1'));
+ const rechazo={accion:'rechazarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Trabajo pendiente'};await assert.rejects(e.operar({...rechazo,observacion:''},'plan'),{code:'invalid-argument'});await e.operar(rechazo,'plan');assert.equal(e.db.documentos.get('inventarioServicio/os-1').cerrada,false);
+ await e.operar(pedir('s2'));
+ e.usuarios.plan2={...e.usuarios.plan,uid:'plan2'};e.db.documentos.set('usuarios/plan2',e.usuarios.plan2);
+ const aprobar={accion:'aprobarCierre',ordenId:'os-1',solicitudId:'s2',observacion:'Trabajo verificado',confirmacionExterna:true};
+ const resultados=await Promise.allSettled([e.operar(aprobar,'plan'),e.operar(aprobar,'plan2')]);assert.equal(resultados.filter(r=>r.status==='fulfilled').length,1);
+});
+
+test('la aprobación y una devolución concurrentes no dejan cerrada una OS con devoluciones',async()=>{
+ const e=entorno();await e.operar(e.orden);await e.operar(e.mover('recibir','r',3));await e.operar(e.mover('retirar','t',3));await e.operar({accion:'solicitarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Todo entregado',confirmacionRetiro:true});
+ await Promise.allSettled([e.operar({accion:'aprobarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Verificado',confirmacionExterna:true},'plan'),e.operar(e.mover('devolver','d',1,{retiroId:'t',devuelveNombre:'Técnico',motivo:'Sobrante',estadoDevolucion:'danado',fechaDevolucion:'2026-11-22'}))]);
+ const o=e.db.documentos.get('inventarioServicio/os-1');assert.ok(!o.cerrada||!o.items.some(i=>(i.devueltoUtilizable||0)+(i.devueltoDanado||0)>0));
+ if(o.cerrada)await assert.rejects(subirArchivoEmpresa({db:e.db,bucket:e.bucket,usuario:e.usuarios.bodega,datos:{ruta:'empresas/e/inventarioServicio/s/os-1/nuevo/evidencia.pdf',contentType:'application/pdf',base64:Buffer.from('%PDF-1.4').toString('base64')}}),{code:'permission-denied'});
+});
+
+test('no se pueden reutilizar identificadores históricos para sobrescribir una solicitud anterior',async()=>{
+ const e=entorno();await e.operar(e.orden);await e.operar(e.mover('recibir','r',3));await e.operar(e.mover('retirar','t',3));
+ const pedir=id=>({accion:'solicitarCierre',ordenId:'os-1',solicitudId:id,observacion:'Todo retirado',confirmacionRetiro:true});
+ for(const id of ['s1','s2']){await e.operar(pedir(id));await e.operar({accion:'rechazarCierre',ordenId:'os-1',solicitudId:id,observacion:'Pendiente de trabajo'},'plan');}
+ const original=JSON.stringify(e.db.documentos.get('inventarioServicioMovimientos/os-1_cierre_solicitado_s1'));
+ await assert.rejects(e.operar(pedir('s1')),{code:'already-exists'});assert.equal(JSON.stringify(e.db.documentos.get('inventarioServicioMovimientos/os-1_cierre_solicitado_s1')),original);
+});
+
+test('una resolución nunca sobrescribe un identificador de historial que pertenece a otra OS',async()=>{
+ const e=entorno();await e.operar(e.orden);await e.operar(e.mover('recibir','r',3));await e.operar(e.mover('retirar','t',3));await e.operar({accion:'solicitarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Completo',confirmacionRetiro:true});
+ const ruta='inventarioServicioMovimientos/os-1_cierre_aprobado_s1';const original={ordenId:'otra-os',empresaId:'otra-empresa',sucursalId:'otra-sucursal'};e.db.documentos.set(ruta,original);
+ await assert.rejects(e.operar({accion:'aprobarCierre',ordenId:'os-1',solicitudId:'s1',observacion:'Verificado',confirmacionExterna:true},'plan'),{code:'permission-denied'});assert.deepEqual(e.db.documentos.get(ruta),original);assert.equal(e.db.documentos.get('inventarioServicio/os-1').cierreEstado,'pendiente');
+});

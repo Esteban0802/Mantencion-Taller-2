@@ -39,7 +39,7 @@ async function mostrarAreaInventario(area) {
   }
   if (esServicio) {
     try {
-      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261201-4").then(m => {
+      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261201-5").then(m => {
         servicioInventario = m.iniciarInventarioServicio({ root: $("areaInventarioServicio"), obtenerContexto: () => ({usuario,empresaId,sucursalId,usuariosRetiro}) });
       }).catch(error => { cargandoServicioInventario = null; throw error; });
       await cargandoServicioInventario;
@@ -886,6 +886,8 @@ async function iniciar() {
     $("menuSheqInventario").style.display = moduloActivo(empresa, "sheq") && ["super_admin", "admin_empresa", "admin_sucursal", "jefe_taller", "planificador"].includes(usuario.rol) ? "" : "none";
     $("menuProgramacionInventario").style.display = moduloActivo(empresa, "programacion") && ["super_admin", "admin_empresa", "admin_sucursal", "jefe_taller", "planificador", "bodeguero"].includes(usuario.rol) ? "" : "none";
     await cargarSucursales();
+    const parametros=new URLSearchParams(window.location.search);
+    if(parametros.get("area")==="servicio"){await mostrarAreaInventario("servicio");if(parametros.get("orden"))await servicioInventario.abrirDetalle(parametros.get("orden"));}
   } catch (error) { await mensaje({ titulo: "No se pudo cargar Inventario", texto: error.message || "Intenta nuevamente.", tipo: "error" }); }
   finally { window.OverTrackUI?.finalizarCargaPagina?.(); }
 }

@@ -1,16 +1,16 @@
 export const textoBusquedaServicio=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
 export function filtrarServicio(ordenes,{busqueda='',estado='',cliente='',ubicacion=''}={}){
  const b=textoBusquedaServicio(busqueda);
- return ordenes.filter(o=>(!estado || (estado==='Cerrada'?o.cerrada:!o.cerrada&&o.estado===estado))&&(!cliente||o.cliente===cliente)&&(!ubicacion||o.ubicacion===ubicacion)&&textoBusquedaServicio([o.cliente,o.os,o.equipo,o.serie,o.ubicacion,...(o.items||[]).flatMap(i=>[i.np,i.descripcion])].join(' ')).includes(b));
+ return ordenes.filter(o=>(!estado?!o.cerrada:(estado==='Cerrada'?o.cerrada:estado==='Cierre pendiente'?o.cierreEstado==='pendiente':!o.cerrada&&o.cierreEstado!=='pendiente'&&o.estado===estado))&&(!cliente||o.cliente===cliente)&&(!ubicacion||o.ubicacion===ubicacion)&&textoBusquedaServicio([o.cliente,o.os,o.equipo,o.serie,o.ubicacion,...(o.items||[]).flatMap(i=>[i.np,i.descripcion])].join(' ')).includes(b));
 }
 export function resumenInventarioServicio(ordenes){
  return {os:ordenes.length,pendientes:ordenes.filter(o=>!o.cerrada && o.recibido<o.esperado).length,disponibles:ordenes.reduce((n,o)=>n+(o.disponible||0),0),danados:ordenes.reduce((n,o)=>n+(o.devueltoDanado||0)-(o.danadoResuelto||0),0)};
 }
 export function filasInventarioServicio(ordenes){
- return [['Cliente','OS','Equipo','Serie','NP','Descripción','Esperados','Recibidos','Retirados históricos','Devueltos utilizables','Devueltos dañados históricos','Disponibles','Ubicación','Estado'],...ordenes.flatMap(o=>o.items.map(i=>[o.cliente,o.os,o.equipo,o.serie,i.np,i.descripcion,i.cantidad,i.recibido,i.retirado,i.devueltoUtilizable||0,i.devueltoDanado||0,i.recibido-i.retirado+(i.devueltoUtilizable||0)+(i.ajusteDisponible||0),o.ubicacion||'',o.cerrada?'Cerrada':o.estado]))];
+ return [['Cliente','OS','Equipo','Serie','NP','Descripción','Esperados','Recibidos','Retirados históricos','Devueltos utilizables','Devueltos dañados históricos','Disponibles','Ubicación','Estado'],...ordenes.flatMap(o=>o.items.map(i=>[o.cliente,o.os,o.equipo,o.serie,i.np,i.descripcion,i.cantidad,i.recibido,i.retirado,i.devueltoUtilizable||0,i.devueltoDanado||0,i.recibido-i.retirado+(i.devueltoUtilizable||0)+(i.ajusteDisponible||0),o.ubicacion||'',o.cerrada?'Cerrada':o.cierreEstado==='pendiente'?'Cierre pendiente':o.estado]))];
 }
 export function filasMovimientosServicio(orden,movimientos){
- return [['OS','Movimiento','Tipo','Fecha registro','NP','Descripción','Cantidad','Quién recibe / devuelve / retira','Registrado por','Motivo','Estado devolución','Retiro origen','Evidencias'],...movimientos.flatMap(m=>(m.lineas?.length?m.lineas:[{}]).map(i=>[orden.os,m.movimientoId,m.tipo,new Date(m.fechaRegistro).toISOString(),i.np||'',i.descripcion||'',i.cantidad??'',m.devuelveNombre||m.retiraNombre||m.recibidoPorNombre||'',m.registradoPorNombre||'',m.motivo||'',m.estadoDevolucion||'',m.retiroId||'',(m.evidencias||[]).map(e=>e.nombre).join('; ')]))];
+ return [['OS','Movimiento','Tipo','Fecha registro','NP','Descripción','Cantidad','Quién recibe / devuelve / retira','Registrado por','Motivo','Estado devolución','Retiro origen','Evidencias'],...movimientos.flatMap(m=>(m.lineas?.length?m.lineas:[{}]).map(i=>[orden.os,m.movimientoId,m.tipo,new Date(m.fechaRegistro).toISOString(),i.np||'',i.descripcion||'',i.cantidad??'',m.devuelveNombre||m.retiraNombre||m.recibidoPorNombre||'',m.registradoPorNombre||'',m.motivo||m.observacion||'',m.estadoDevolucion||'',m.retiroId||'',(m.evidencias||[]).map(e=>e.nombre).join('; ')]))];
 }
 let promesaPDF;
 export async function cargarPDFServicio(){

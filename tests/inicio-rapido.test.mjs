@@ -14,7 +14,7 @@ function entornoProgramacion({ habilitada=true, borradores=false }={}) {
   const usuarios=pendiente(),sheq=pendiente(),operativos=pendiente(),semana=pendiente(),asignaciones=pendiente(),confirmaciones=pendiente();
   const llamadas=[],mensajes=[];let renders=0,finales=0;
   const contexto=vm.createContext({Promise,Set,console:{error(){},warn(){}},
-    configurarInterfaz(){},auth:{authStateReady:async()=>{},currentUser:{uid:"u"}},
+    iniciarAvisosCierreProgramacion(){},configurarInterfaz(){},auth:{authStateReady:async()=>{},currentUser:{uid:"u"}},
     cargarEmpresa:async()=>{llamadas.push("empresa");return habilitada;},actualizarNavegacionProgramacion:()=>llamadas.push("navegacion"),
     cargarUsuariosYSucursales:()=>{llamadas.push("usuarios");return usuarios.promesa;},
     cargarDocumentosSheq:()=>{llamadas.push("sheq");return sheq.promesa;},

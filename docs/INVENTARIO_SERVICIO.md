@@ -1,5 +1,17 @@
 # Inventario: Taller y Servicio
 
+## Solicitudes de cierre de Servicio
+
+Bodega puede solicitar cierre con observación y confirmación expresa de que todos los repuestos salieron a terreno. El servidor comprueba línea por línea: cantidad esperada positiva, recepción completa, retiro completo y ninguna devolución utilizable o dañada, además de verificar usuario activo, empresa operativa y sucursal activa. No se cambia Taller ni se relaciona automáticamente el trabajo con los estados de Programación.
+
+El Planificador de esa misma empresa y sucursal ve Solicitudes de cierre con contador y bandeja en Programación y en Inventario → Servicio. La consulta en vivo lee únicamente las OS con cierreEstado pendiente; no recorre inventario histórico ni descarga evidencias. El contador distingue la carga inicial y los errores de conexión de un resultado vacío. Si no está conectado, la solicitud persiste y aparece al volver a entrar. No se envían correos ni notificaciones fuera de la aplicación.
+
+Puede abrir el detalle, rechazar con motivo o autorizar con observación y la confirmación obligatoria Verifiqué externamente que el trabajo en terreno fue realizado. No se considera realizada una tarea por su fecha ni se marcan repuestos consumidos. Se registra solicitante, responsable de resolución, fechas, observaciones y confirmación; cada solicitud y decisión genera un registro de historial sin cantidades ni archivos ficticios.
+
+Las transacciones evitan doble resolución y reintentos duplicados. Una devolución registrada después de solicitar cierre invalida la solicitud y conserva su motivo. Antes de aprobar se comprueban otra vez todas las condiciones. Una OS cerrada bloquea ediciones, ubicación, movimientos y cargas nuevas; conserva lectura, historial, exportaciones y evidencias. Sale del listado activo y aparece con el filtro Cerrada. No se implementaron reapertura, ajustes de cantidades ni cierre de servicios con devoluciones: requieren una definición posterior.
+
+Validación local: 266 pruebas unitarias y 204 pruebas de reglas aprobadas; incluye identidad de empresa/sucursal, roles, confirmaciones, devolución posterior, doble resolución y carrera entre aprobación y devolución. Ensayo de navegador con sesiones independientes: solicitud de Bodega, contador actualizado, bandeja desde Programación, rechazo con motivo, nueva solicitud, confirmación externa obligatoria y cierre que oculta movimientos; flujos anteriores correctos. Se usaron datos ficticios. Servidor activado el 1 de diciembre de 2026 (Chile): gestionarInventarioServicio y subirArchivoEmpresa verificadas ACTIVE, índice de empresa/sucursal/cierreEstado verificado READY. Las reglas de acceso permanecen sin cambios. La interfaz se publica mediante GitHub Pages en esta actualización.
+
 ## Presentación del modal
 
 Se conserva el encabezado azul de Servicio y se ordena el detalle en ficha de cliente/equipo/serie/ubicación, resumen de existencias, tabla y acciones agrupadas. Las acciones de consulta y exportación quedan separadas de recepción y retiro. El historial usa una línea de tiempo con marcas por tipo de movimiento. El encabezado permanece visible mientras se desplaza el cuerpo. Diseño adaptable a móvil y tabla desplazable horizontalmente, sin cambiar datos, permisos, cálculos ni consultas.

@@ -1,3 +1,4 @@
+const {ACCIONES:ACCIONES_CIERRE,gestionarCierre}=require("./inventario-servicio-cierre");
 const crypto = require("node:crypto");
 const fallo = (code, message) => { throw Object.assign(new Error(message), { code }); };
 const idValido = v => typeof v === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(v);
@@ -35,7 +36,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
   const ordenRef = db.collection("inventarioServicio").doc(datos.ordenId);
   const accion = datos.accion;
   const movimiento = ["recibir","retirar","devolver"].includes(accion);
-  if (!movimiento && !["crear","editar","ubicar"].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
+  if (!movimiento && !["crear","editar","ubicar",...ACCIONES_CIERRE].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
   if ((movimiento || accion === "ubicar") && usuario.rol !== "bodeguero") {
     fallo("permission-denied", "Tu perfil no puede realizar esta operación.");
   }
@@ -86,6 +87,8 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     }
     const orden=ordenSnap.data();
     if (ordenSnap.exists && (orden.empresaId !== usuario.empresaId || orden.sucursalId !== usuario.sucursalId)) fallo("permission-denied", "La OS pertenece a otra empresa o sucursal.");
+    if(ACCIONES_CIERRE.includes(accion))return gestionarCierre({tx,db,ordenRef,orden,datos,usuario:{...perfil,uid:usuario.uid},ahora});
+    if(orden?.cerrada && !movimiento && accion!=="crear")fallo("failed-precondition","La OS está cerrada y no admite modificaciones.");
     if (accion === "ubicar") {
       if (!ordenSnap.exists) fallo("not-found","La OS no existe.");
       if (datos.version !== orden.version) fallo("failed-precondition","La OS cambió. Recarga sus datos.");
@@ -130,6 +133,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       if (previo.data().huella !== huella || previo.data().registradoPor !== usuario.uid) fallo("already-exists", "El identificador corresponde a otro movimiento.");
       return {ok:true,ordenId:datos.ordenId,movimientoId:datos.movimientoId,repetido:true};
     }
+    if(orden.cerrada)fallo("failed-precondition","La OS está cerrada y no admite movimientos.");
     let retira=null;
     if (accion === "retirar") {
       if (!idValido(datos.retiraId)) fallo("invalid-argument", "Selecciona quién retira.");
@@ -163,6 +167,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     });
     if (retiroRef) tx.update(retiroRef,{cantidadesDevueltas:devueltas});
     tx.update(ordenRef,{items,...resumenServicio(items),version:orden.version+1,fechaActualizacion:ahora,actualizadoPor:usuario.uid,
+      ...(accion === "devolver" && orden.cierreEstado==="pendiente" ? {cierreEstado:"invalidada",cierreInvalidacion:{solicitudId:orden.cierreSolicitud.id,fecha:ahora,motivo:"Devolución registrada después de solicitar cierre",por:usuario.uid}} : {}),
       ...(accion === "recibir" ? {ultimaRecepcion:datos.fechaRecepcion} : accion === "retirar" ? {ultimoRetiro:ahora,ultimoRetiraNombre:nombre(retira)} : {ultimaDevolucion:ahora})});
     tx.set(movRef,{ordenId:datos.ordenId,movimientoId:datos.movimientoId,empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,
       tipo:accion === "recibir" ? "recepcion" : accion === "retirar" ? "retiro" : "devolucion",lineas,evidencias,fechaRegistro:ahora,

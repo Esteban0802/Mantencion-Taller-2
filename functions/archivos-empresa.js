@@ -41,7 +41,7 @@ async function contexto({ db, usuario, ruta }) {
     const movimiento = orden?.exists ? await db.collection("inventarioServicioMovimientos").doc(`${ordenId}_${movimientoId}`).get() : null;
     const sucursalSnap = orden?.exists ? await db.collection("sucursales").doc(sucursal).get() : null;
     permitido = usuario.rol === "bodeguero" && Boolean(usuario.sucursalId) && usuario.sucursalId === sucursal && empresa.modulos?.inventario !== false &&
-      orden?.exists && orden.data().empresaId === empresaId && orden.data().sucursalId === sucursal && !movimiento?.exists &&
+      orden?.exists && !orden.data().cerrada && orden.data().empresaId === empresaId && orden.data().sucursalId === sucursal && !movimiento?.exists &&
       sucursalSnap?.exists && sucursalSnap.data().empresaId === empresaId && sucursalSnap.data().activa !== false;
     tipos = [...imagenes, "application/pdf"];
   } else if (grupo === "inventario") {
