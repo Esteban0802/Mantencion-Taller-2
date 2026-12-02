@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="css/inventario-servicio.css?v=20261201-5">
   <link rel="stylesheet" href="css/desktop-density.css?v=20261104-1">
   <link rel="stylesheet" href="css/mobile-normalized.css?v=20261018-4">
+  <link rel="stylesheet" href="css/inventario-taller.css?v=20261201-1">
 </head>
 <body class="dashboard-overtrack inventario-page">
 <div class="app">
@@ -55,6 +56,7 @@
       <label id="grupoSucursalInventario"><span>Sucursal</span><select id="selectorSucursalInventario"><option value="">Seleccionar sucursal</option></select></label>
     </div>
     <div id="areaInventarioTaller" role="tabpanel" aria-labelledby="tabInventarioTaller">
+    <div class="taller-cabecera"><h3>Repuestos para Taller</h3><p>Existencias, recepción y disponibilidad de repuestos de la sucursal.</p></div>
     <section class="inventario-toolbar card">
       <div class="inventario-filtros">
         <label><span>Buscar</span><input id="buscarInventario" type="search" placeholder="Buscar en todo el inventario..."></label>
@@ -92,7 +94,7 @@
 
 <div class="inventario-modal" id="modalOsInventario" hidden>
   <section class="inventario-modal-contenido inventario-modal-os" role="dialog" aria-modal="true" aria-labelledby="tituloModalOsInventario">
-    <div class="inventario-modal-header"><div><h2 id="tituloModalOsInventario">Agregar OS</h2><p>Identifica el servicio antes de incorporar sus repuestos.</p></div><button type="button" id="cerrarModalOsInventario" aria-label="Cerrar">×</button></div>
+    <div class="inventario-modal-header"><div><small>INVENTARIO · TALLER</small><h2 id="tituloModalOsInventario">Agregar OS</h2><p>Identifica el servicio antes de incorporar sus repuestos.</p></div><button type="button" id="cerrarModalOsInventario" aria-label="Cerrar" title="Cerrar ventana"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <form id="formOsInventario">
       <div class="inventario-form-grid inventario-form-os">
         <label><span>Cliente</span><input type="text" id="inventarioOsCliente" maxlength="180" required></label>
@@ -107,7 +109,7 @@
 
 <div class="inventario-modal" id="modalRepuestosOs" hidden>
   <section class="inventario-modal-contenido inventario-modal-repuestos-os" role="dialog" aria-modal="true" aria-labelledby="tituloModalRepuestosOs">
-    <div class="inventario-modal-header"><div><h2 id="tituloModalRepuestosOs">Repuestos de la OS</h2><p id="resumenOsInventario">Completa los repuestos manualmente.</p></div><button type="button" id="cerrarModalRepuestosOs" aria-label="Cerrar">×</button></div>
+    <div class="inventario-modal-header"><div><small>INVENTARIO · TALLER</small><h2 id="tituloModalRepuestosOs">Repuestos de la OS</h2><p id="resumenOsInventario">Completa los repuestos manualmente.</p></div><button type="button" id="cerrarModalRepuestosOs" aria-label="Cerrar" title="Cerrar ventana"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <form id="formRepuestosOs">
       <div class="inventario-repuestos-tabla-wrap">
         <div class="inventario-repuestos-tabla-encabezado"><span>NP</span><span>Descripción</span><span>Cantidad</span><span aria-hidden="true"></span></div>
@@ -121,7 +123,7 @@
 
 <div class="inventario-modal" id="modalDetalleRepuestosOs" hidden>
   <section class="inventario-modal-contenido inventario-modal-repuestos-os" role="dialog" aria-modal="true" aria-labelledby="tituloDetalleRepuestosOs">
-    <div class="inventario-modal-header"><div><h2 id="tituloDetalleRepuestosOs">Repuestos de la OS</h2><p id="resumenDetalleOsInventario">Detalle y estado de los repuestos.</p></div><button type="button" id="cerrarDetalleRepuestosOs" aria-label="Cerrar">×</button></div>
+    <div class="inventario-modal-header"><div><small>INVENTARIO · TALLER</small><h2 id="tituloDetalleRepuestosOs">Repuestos de la OS</h2><p id="resumenDetalleOsInventario">Detalle y estado de los repuestos.</p></div><button type="button" id="cerrarDetalleRepuestosOs" aria-label="Cerrar" title="Cerrar ventana"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <div class="inventario-detalle-tabla-wrap">
       <table class="inventario-detalle-tabla">
         <thead><tr><th>NP</th><th>Descripción</th><th>Cantidad</th><th>Recibido</th></tr></thead>

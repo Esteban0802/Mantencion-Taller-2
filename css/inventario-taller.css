@@ -1,0 +1,75 @@
+/* Presentación de Taller. No cambia visibilidad de acciones ni estados disabled. */
+#areaInventarioTaller .taller-cabecera{margin:0 0 20px;color:#17344e}
+#areaInventarioTaller .taller-cabecera h3{font-size:22px;letter-spacing:-.02em;margin:0 0 7px}
+#areaInventarioTaller .taller-cabecera p{font-size:13px;line-height:1.6;color:#63809c;margin:0}
+#areaInventarioTaller .inventario-toolbar{padding:20px 22px;border:1px solid #dce6ef;border-radius:16px;background:#fff;box-shadow:0 3px 12px #15365004;gap:20px}
+#areaInventarioTaller .inventario-filtros label{font-size:12px;gap:7px;color:#58748b}
+#areaInventarioTaller .inventario-filtros input{min-height:44px;border-radius:11px;background:#fff;color:#183650;border-color:#cbdbea}
+#areaInventarioTaller #buscarInventario{background:#fff!important;color:#183650!important;width:100%!important;max-width:none!important;font-family:inherit!important;color-scheme:light}
+#archivoInventario[hidden]{display:none!important}
+#areaInventarioTaller .inventario-acciones{gap:9px}
+#areaInventarioTaller .inventario-acciones button{min-height:44px;padding:11px 16px;border-radius:11px;font-size:13px}
+#areaInventarioTaller .inventario-resumen{gap:14px;margin:18px 0 24px}
+#areaInventarioTaller .inventario-resumen article{border:1px solid #dce6ef;background:#fff;border-radius:14px;padding:18px 22px;box-shadow:none}
+#areaInventarioTaller .inventario-resumen article:first-child{background:#ecf6ff;border-color:#bddcfa}
+#areaInventarioTaller .inventario-resumen article span{font-size:12px;color:#607c93;line-height:1.5}
+#areaInventarioTaller .inventario-resumen article strong{font-size:26px;line-height:1.3;color:#143a58;font-variant-numeric:tabular-nums;margin-top:8px}
+#areaInventarioTaller .inventario-resumen article:last-child strong{font-size:14px;line-height:1.6}
+#areaInventarioTaller .inventario-tabla-card{padding:0;border:1px solid #dce6ef;border-radius:16px;overflow:hidden;box-shadow:0 3px 12px #15365004}
+#areaInventarioTaller .inventario-tabla-encabezado{padding:20px 22px;border-bottom:1px solid #e7eef5}
+#areaInventarioTaller .inventario-tabla-encabezado h3{font-size:16px;color:#23455e;margin:0 0 5px}
+#areaInventarioTaller .inventario-tabla-encabezado p{font-size:12px;color:#71869a;line-height:1.5;margin:0}
+#areaInventarioTaller .inventario-tabla thead th{background:#eaf1f8;color:#4b6a84;font-size:11px;line-height:1.5;padding:14px 16px;text-transform:none;border-color:#dce6ef}
+#areaInventarioTaller .inventario-tabla tbody td{padding:15px 16px;border-color:#e8eef4;line-height:1.5}
+#areaInventarioTaller .inventario-tabla tbody tr:hover td{background:#f3f8fc}
+#areaInventarioTaller .inventario-os-numero{background:#eef5fb;border:1px solid #dae6f0;border-radius:8px}
+#areaInventarioTaller .inventario-mostrar-repuestos,#areaInventarioTaller .inventario-editar-os{border-radius:10px;min-height:38px}
+#areaInventarioTaller .inventario-paginacion{padding:16px 22px}
+
+.inventario-page .inventario-modal{padding:20px;background:#091f358c;backdrop-filter:blur(5px)}
+.inventario-page .inventario-modal-contenido{display:flex;flex-direction:column;width:min(1180px,100%);max-height:92dvh;box-sizing:border-box;padding:0;overflow:hidden;border:1px solid #c8dce9;border-radius:22px;background:#f6f9fc;box-shadow:0 32px 100px #06192a55}
+.inventario-page .inventario-modal-os{width:min(760px,100%)}
+.inventario-page .inventario-modal-header{flex:0 0 auto;align-items:center;margin:0;padding:25px 30px;gap:18px;background:linear-gradient(110deg,#0a2339,#123a56);border:0;border-bottom:2px solid #1b9afa;color:white}
+.inventario-page .inventario-modal-header small{display:block;font-size:11px;font-weight:700;color:#9cccf0;letter-spacing:.1em;margin-bottom:7px}
+.inventario-page .inventario-modal-header h2{font-size:22px!important;line-height:1.35;letter-spacing:-.025em;color:white!important;margin:0}
+.inventario-page .inventario-modal-header p{font-size:12px;line-height:1.6;color:#c1d7e8;margin:7px 0 0;overflow-wrap:anywhere}
+.inventario-page .inventario-modal-header button{display:grid;place-items:center;box-sizing:border-box;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border:1px solid #b5dcf16b;border-radius:12px;background:#ffffff14;color:#fff;box-shadow:0 2px 8px #03132014;cursor:pointer;transform:none}
+.inventario-page .inventario-modal-header button svg{display:block;width:24px;height:24px;pointer-events:none}
+.inventario-page .inventario-modal-header button{background:#ffffff14!important;color:#fff!important;border:1px solid #b5dcf16b!important}
+.inventario-page .inventario-modal-header button:hover{background:#ffffff29;border-color:#d7efffb3;transform:none}
+.inventario-page .inventario-modal-header button:focus-visible{outline:3px solid #9bd7ff;outline-offset:4px}
+.inventario-page .inventario-modal-contenido>form{flex:1 1 auto;min-height:0;overflow:auto;padding:24px 30px;scrollbar-width:thin;scrollbar-color:#b2c6d7 transparent;overscroll-behavior:contain}
+.inventario-page .inventario-form-grid{gap:18px 20px}
+.inventario-page .inventario-form-grid label{font-size:12px;color:#58748b}
+.inventario-page .inventario-form-grid input{border-radius:10px!important;min-height:44px!important;background:#fff!important}
+.inventario-page .inventario-modal-acciones{flex:0 0 auto;gap:10px;padding:18px 0 0;margin:22px 0 0;border-top:1px solid #dce6ef}
+.inventario-page .inventario-modal-acciones button{min-height:44px;font-size:13px;border-radius:10px;padding:11px 17px}
+.inventario-page .inventario-modal-contenido>.inventario-modal-acciones{margin:0;padding:17px 30px;background:#f6f9fc}
+.inventario-page .inventario-detalle-tabla-wrap{flex:1 1 auto;min-height:0;overflow:auto;margin:24px 30px;border:1px solid #dce6ef;border-radius:12px;scrollbar-width:thin;scrollbar-color:#b2c6d7 transparent;overscroll-behavior:contain}
+.inventario-page .inventario-detalle-tabla th{position:sticky;top:0;z-index:1;background:#eaf1f8;color:#4b6a84;font-size:11px;line-height:1.5;padding:14px 16px;text-transform:none}
+.inventario-page .inventario-detalle-tabla td{padding:16px;border-color:#e8eef4;font-size:13px;line-height:1.5}
+.inventario-page .inventario-detalle-tabla td:first-child{font-weight:650;color:#3b5c78}
+.inventario-page .inventario-detalle-tabla td:nth-child(3){text-align:center;font-variant-numeric:tabular-nums}
+.inventario-page .inventario-detalle-tabla th:nth-child(3){text-align:center}
+.inventario-page .inventario-detalle-tabla tbody tr:hover td{background:#f3f8fc}
+.inventario-page .inventario-repuestos-tabla-wrap{border-color:#dce6ef;background:white}
+.inventario-page .inventario-repuestos-tabla-encabezado{background:#eaf1f8;color:#4b6a84;font-size:11px;line-height:1.5;text-transform:none;padding:13px 14px}
+.inventario-page .inventario-repuesto-fila{padding:12px 14px;border-color:#e8eef4}
+.inventario-page .inventario-repuesto-fila input{min-height:44px;border-radius:10px;background:#fff}
+.inventario-page .inventario-agregar-fila{min-height:42px;margin-top:16px;border-radius:10px}
+@media(max-width:680px){
+ #areaInventarioTaller .taller-cabecera h3{font-size:21px}
+ #areaInventarioTaller .inventario-toolbar{padding:17px}
+ #areaInventarioTaller .inventario-resumen{gap:10px}
+ #areaInventarioTaller .inventario-resumen article{padding:15px 18px}
+ #areaInventarioTaller .inventario-tabla-encabezado{padding:17px}
+ body.inventario-page .inventario-modal{padding:10px;place-items:center}
+ body.inventario-page .inventario-modal-contenido{max-height:94dvh!important;border-radius:18px!important;padding:0!important}
+ body.inventario-page .inventario-modal-header{position:relative;top:0;margin:0!important;padding:20px 18px!important;gap:12px;align-items:flex-start;background:linear-gradient(110deg,#0a2339,#123a56)!important}
+ body.inventario-page .inventario-modal-header h2{font-size:20px!important}
+ .inventario-page .inventario-modal-contenido>form{padding:20px 18px}
+ .inventario-page .inventario-detalle-tabla-wrap{margin:18px}
+ body.inventario-page .inventario-modal-contenido>.inventario-modal-acciones{padding:15px 18px!important;margin:0!important}
+ body.inventario-page .inventario-modal-acciones{position:relative;bottom:auto;display:flex!important;flex-wrap:wrap;margin:20px 0 0!important;padding:16px 0 0!important;box-shadow:none;background:#f6f9fc}
+ .inventario-page .inventario-modal-acciones button{flex:1 1 130px}
+}

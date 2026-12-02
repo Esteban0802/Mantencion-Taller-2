@@ -1,5 +1,11 @@
 # Inventario: Taller y Servicio
 
+## Presentación de Taller
+
+Taller adopta la presentación de Servicio mediante una hoja de estilos propia y encabezados/iconos en el HTML: ficha de búsqueda, indicadores, tablas claras, modales azules con cierre SVG de 44 píxeles y adaptación móvil. Los identificadores de formularios, botones y campos permanecen iguales. No se cambian JavaScript de operaciones, reglas, funciones ni permisos.
+
+Ensayo de navegador con cinco perfiles comprobó que Jefe de Taller y Planificador conservan agregar/importar/editar, Bodega conserva recepción y cambio de estados, y Administrador de Empresa y Administrador de Sucursal siguen en consulta/exportación. La edición y recepción permanecen deshabilitadas para los perfiles correspondientes. Apertura/cierre de ventanas y los flujos de Servicio continúan correctos. Capturas de computador y móvil revisadas. Construcción de producción correcta; solo requiere publicar la web.
+
 ## Solicitudes de cierre de Servicio
 
 Bodega puede solicitar cierre con observación y confirmación expresa de que todos los repuestos salieron a terreno. El servidor comprueba línea por línea: cantidad esperada positiva, recepción completa, retiro completo y ninguna devolución utilizable o dañada, además de verificar usuario activo, empresa operativa y sucursal activa. No se cambia Taller ni se relaciona automáticamente el trabajo con los estados de Programación.
