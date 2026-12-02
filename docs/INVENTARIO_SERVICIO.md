@@ -1,5 +1,11 @@
 # Inventario: Taller y Servicio
 
+## Presentación del modal
+
+Se conserva el encabezado azul de Servicio y se ordena el detalle en ficha de cliente/equipo/serie/ubicación, resumen de existencias, tabla y acciones agrupadas. Las acciones de consulta y exportación quedan separadas de recepción y retiro. El historial usa una línea de tiempo con marcas por tipo de movimiento. El encabezado permanece visible mientras se desplaza el cuerpo. Diseño adaptable a móvil y tabla desplazable horizontalmente, sin cambiar datos, permisos, cálculos ni consultas.
+
+Validación: construcción de producción y ensayo completo de navegador con cinco perfiles de Inventario, importación, recepciones, retiros, devoluciones, actualización, exportaciones, comprobante PDF y vista móvil correctos. Capturas de computador y celular revisadas visualmente. Este cambio solo requiere publicación de la web, sin despliegue Firebase.
+
 ## Mejoras operativas del 1 de diciembre de 2026
 
 Filtros combinables por estado, cliente y ubicación. La búsqueda incluye OS, equipo, serie, cliente, ubicación, NP y descripción, sin distinguir acentos. Mientras se escribe solo filtra los registros cargados. Buscar en todas las OS completa el inventario de la sucursal en bloques de 100, usando el índice existente y sin descargar evidencias; es cancelable y no reutiliza resultados de otra sucursal. El resumen indica su alcance y muestra OS pendientes de completar recepción, unidades disponibles y devoluciones dañadas históricas. No equivale a un conteo físico ni a un balance de consumo en terreno.
