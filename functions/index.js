@@ -643,6 +643,19 @@ exports.gestionarInventarioServicio = onCall(CALLABLE_OPTIONS, async request => 
   }
 });
 
+exports.gestionarInventarioTaller = onCall(CALLABLE_OPTIONS, async request => {
+  const usuario = await obtenerSolicitante(request);
+  try {
+    return await require("./inventario-taller").gestionarTaller({ db, bucket, usuario, datos: request.data || {} });
+  } catch (error) {
+    if (["permission-denied","failed-precondition","invalid-argument","not-found","already-exists"].includes(error.code)) {
+      throw new HttpsError(error.code, error.message);
+    }
+    console.error("gestionarInventarioTaller", error.code || error.name);
+    throw new HttpsError("internal", "No fue posible guardar el movimiento. Reintenta sin cambiar sus datos.");
+  }
+});
+
 exports.limpiarIdentidadEmpresa = onDocumentUpdated({
   document: "empresas/{empresaId}", region: REGION, retry: true, maxInstances: 1, timeoutSeconds: 120
 }, async evento => {
@@ -1518,7 +1531,7 @@ exports.eliminarEmpresaCompleta = onCall({
     "plantillasMantenimiento",
     "inventarioItems",
     "inventarioServicio",
-    "inventarioServicioMovimientos",
+    "inventarioServicioMovimientos", "inventarioTaller", "inventarioTallerMovimientos",
     "inventarioConfiguraciones",
     "programaciones",
     "programacionSemanas",
@@ -1594,7 +1607,7 @@ exports.generarExportacionEmpresa = onCall({
   const empresa = { id: empresaSnap.id, ...valorExportable(empresaSnap.data()) };
   const colecciones = [
     "usuarios", "sucursales", "clientes", "equipos", "ots", "otsResumen", "otsPapelera",
-    "plantillasMantenimiento", "plantillasSucursal", "inventarioItems", "inventarioConfiguraciones", "inventarioServicio", "inventarioServicioMovimientos",
+    "plantillasMantenimiento", "plantillasSucursal", "inventarioItems", "inventarioConfiguraciones", "inventarioServicio", "inventarioServicioMovimientos", "inventarioTaller", "inventarioTallerMovimientos",
     "programaciones", "programacionSemanas", "programacionPublicadaUsuarios",
     "programacionHistorial", "programacionAusencias", "programacionConfirmaciones",
     "sheqContratos", "sheqVehiculos",

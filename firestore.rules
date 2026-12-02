@@ -771,11 +771,25 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /inventarioTaller/{ordenId} {
+      allow read: if canReadBranchData(resource.data) &&
+        hasRole(['admin_empresa', 'admin_sucursal', 'jefe_taller', 'planificador', 'bodeguero']) &&
+        moduloEtapaActivo(empresaDeOT(resource.data), 'inventario');
+      allow write: if false;
+    }
+
+    match /inventarioTallerMovimientos/{movimientoId} {
+      allow read: if canReadBranchData(resource.data) &&
+        hasRole(['admin_empresa', 'admin_sucursal', 'jefe_taller', 'planificador', 'bodeguero']) &&
+        moduloEtapaActivo(empresaDeOT(resource.data), 'inventario');
+      allow write: if false;
+    }
+
     match /inventarioItems/{itemId} {
       allow read: if canReadBranchData(resource.data) &&
         moduloEtapaActivo(empresaDeOT(resource.data), 'inventario');
 
-      allow create: if (
+      allow create: if (!("inventarioTallerId" in request.resource.data) &&
         activeUser() &&
         canWriteCompany(request.resource.data) &&
         canReadBranchData(request.resource.data) &&
@@ -785,7 +799,7 @@ service cloud.firestore {
         moduloEtapaActivo(empresaDeOT(request.resource.data), 'inventario')
       );
 
-      allow update: if (
+      allow update: if (!("inventarioTallerId" in resource.data) && !("inventarioTallerId" in request.resource.data) &&
         validInventoryItemUpdateScope() && (
           (
             profile().rol in ['jefe_taller', 'planificador'] &&
@@ -798,7 +812,7 @@ service cloud.firestore {
         )
       );
 
-      allow delete: if (
+      allow delete: if (!("inventarioTallerId" in resource.data) &&
         activeUser() &&
         canWriteCompany(resource.data) &&
         canReadBranchData(resource.data) &&

@@ -100,3 +100,25 @@ Prueba de aceptación: preparar una OS con tres unidades, recibirlas con evidenc
 Validación local completada: 246 pruebas unitarias, 203 pruebas de reglas de Firestore y Storage, sintaxis de Functions y construcción de producción correctas. Ensayo de navegador con datos ficticios: creación de OS, recepción con varios PDF, pérdida simulada de respuesta y reintento sin duplicados, retiro parcial, responsables e historial, presentación móvil sin desbordamiento de página y regreso a Taller conservando sus registros. No se utilizaron datos ni funciones de producción durante ese ensayo.
 
 Validación de la ampliación: 249 pruebas unitarias y 203 pruebas de seguridad correctas. Ensayo de navegador con creación y recepción desde Bodeguero, importación de un Excel real con encabezados en fila 3 y hoja de nombre distinto de 2026, varias OS, cantidades con formato de miles y reimportación sin duplicados; conserva las pruebas anteriores de retiros, evidencias, pérdida de respuesta, móvil y Taller. Construcción final de producción y comprobación de formato correctas. La ampliación del servidor se desplegó y verificó posteriormente con autorización; no se publicó la web ni se subieron cambios a GitHub.
+
+
+## Taller: movimientos y cierre (2 de diciembre de 2026)
+
+Taller comparte la presentación y el control por cantidades con Servicio, con permisos propios:
+
+| Perfil | Taller |
+| --- | --- |
+| Jefe de Taller | Preparar/importar OS, editar antes de recibir, consultar/exportar y aprobar o rechazar cierres con motivo y verificación externa del trabajo. |
+| Planificador | Preparar/importar OS, editar antes de recibir y consultar/exportar. No autoriza cierres de Taller. |
+| Bodeguero | Registrar recepciones, retiros parciales, ubicación y devoluciones con evidencias; solicitar cierre. No crea ni edita OS de Taller. |
+| Administradores de empresa/sucursal | Consulta y exportación dentro del ámbito autorizado. |
+
+La solicitud requiere todas las unidades esperadas recibidas y retiradas, sin devoluciones de ningún tipo. El aviso aparece en Inventario > Taller y en el panel Taller del Jefe de Taller. La aprobación requiere confirmar externamente que el trabajo se realizó. Las devoluciones posteriores a una solicitud la invalidan; una OS cerrada no admite nuevos movimientos.
+
+Los registros nuevos se guardan en `inventarioTaller` y su historial en `inventarioTallerMovimientos`. La función sincroniza en la misma transacción una copia por repuesto en `inventarioItems`, conservando las consultas existentes de las OT. La recepción completa corresponde a todas las unidades esperadas recibidas; retirar material no borra ese dato histórico. Los movimientos actualizan únicamente las copias de los repuestos involucrados. Las copias están protegidas frente a escrituras por las rutas antiguas.
+
+Los registros previos permanecen en **Registros anteriores de Taller**, con sus permisos y estados originales. Se consultan al desplegar esa sección. No se convierten automáticamente sus estados en cantidades retiradas, responsables ni evidencias. Los nuevos flujos de movimientos y cierre se aplican a las OS creadas en la nueva vista. No reimportar una OS anterior para intentar trasladarla: una conciliación o migración histórica requiere revisar sus saldos reales.
+
+Las evidencias de Taller usan rutas separadas de Servicio, con validación de empresa/sucursal, autor, cuota e inmutabilidad. La exportación y eliminación de empresa incluyen ambas colecciones nuevas.
+
+Validación: 274 pruebas de lógica, 207 pruebas de permisos; ensayo de navegador de cinco perfiles, recepción/retiro/cierre por Jefe, copia consultable por OT, presentación móvil y regresión completa de Servicio. Datos de ensayo aislados; no se generaron movimientos de prueba en producción.

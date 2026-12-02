@@ -11,6 +11,7 @@ export function dbMemoria(datos) {
       const operacion = cola.then(async () => {
         const pendientes = [];
         const resultado = await callback({ get: ref => ref.get(),
+          delete: ref => pendientes.push(()=>documentos.delete(ref.ruta)),
           set: (ref, valor) => pendientes.push(() => documentos.set(ref.ruta, valor)),
           update: (ref, valor) => pendientes.push(() => Object.assign(documentos.get(ref.ruta), valor)) });
         pendientes.forEach(guardar => guardar());

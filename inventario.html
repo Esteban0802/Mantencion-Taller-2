@@ -11,10 +11,10 @@
   <link rel="stylesheet" href="css/brand-overtrack-light.css">
   <link rel="stylesheet" href="css/notificaciones.css?v=20261007-1">
   <link rel="stylesheet" href="css/inventario.css?v=20261014-21">
-  <link rel="stylesheet" href="css/inventario-servicio.css?v=20261201-5">
+  <link rel="stylesheet" href="css/inventario-servicio.css?v=20261202-1">
   <link rel="stylesheet" href="css/desktop-density.css?v=20261104-1">
   <link rel="stylesheet" href="css/mobile-normalized.css?v=20261018-4">
-  <link rel="stylesheet" href="css/inventario-taller.css?v=20261201-1">
+  <link rel="stylesheet" href="css/inventario-taller.css?v=20261202-1">
 </head>
 <body class="dashboard-overtrack inventario-page">
 <div class="app">
@@ -56,15 +56,18 @@
       <label id="grupoSucursalInventario"><span>Sucursal</span><select id="selectorSucursalInventario"><option value="">Seleccionar sucursal</option></select></label>
     </div>
     <div id="areaInventarioTaller" role="tabpanel" aria-labelledby="tabInventarioTaller">
-    <div class="taller-cabecera"><h3>Repuestos para Taller</h3><p>Existencias, recepción y disponibilidad de repuestos de la sucursal.</p></div>
+    <section id="inventarioTallerMovimientos" aria-label="Repuestos y movimientos de Taller"></section>
+    <details id="registrosAnterioresTaller" class="taller-registros-anteriores">
+      <summary>Registros anteriores de Taller</summary>
+      <p>Conservan su estado y vínculo con las OT. Los nuevos registros se preparan arriba, con cantidades, evidencias e historial. No vuelvas a importar aquí una OS existente.</p>
     <section class="inventario-toolbar card">
       <div class="inventario-filtros">
         <label><span>Buscar</span><input id="buscarInventario" type="search" placeholder="Buscar en todo el inventario..."></label>
       </div>
       <div class="inventario-acciones" id="accionesEdicionInventario">
         <input type="file" id="archivoInventario" accept=".xlsx,.xls" hidden>
-        <button type="button" class="btn-secondary-inventario" id="btnImportarInventario">Importar Excel</button>
-        <button type="button" class="btn-primary-inventario" id="btnAgregarInventario">Agregar OS</button>
+        <button type="button" class="btn-secondary-inventario" id="btnImportarInventario" hidden>Importar Excel</button>
+        <button type="button" class="btn-primary-inventario" id="btnAgregarInventario" hidden>Agregar OS</button>
         <button type="button" class="btn-secondary-inventario" id="btnExportarInventario">Exportar Excel</button>
       </div>
     </section>
@@ -87,6 +90,7 @@
         <button type="button" class="btn-secondary-inventario" id="btnCargarMasInventario" hidden>Cargar 50 más</button>
       </div>
     </section>
+    </details>
     </div>
     <section id="areaInventarioServicio" role="tabpanel" aria-labelledby="tabInventarioServicio" hidden></section>
   </main>
@@ -136,7 +140,7 @@
 
 <script src="js/components/notificaciones.js?v=20261022-3"></script>
 <script src="js/mobile-table-cards.js?v=20261017-1"></script>
-<script type="module" src="js/inventario.js?v=20261201-5" data-excel-src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<script type="module" src="js/inventario.js?v=20261202-1" data-excel-src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script type="application/json" data-pdf-servicio data-pdf-src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js" data-pdf-table-src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/5.0.9/jspdf.plugin.autotable.min.js"></script>
 </body>
 </html>

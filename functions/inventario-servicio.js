@@ -29,11 +29,15 @@ function normalizarItems(items) {
   });
 }
 
-async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now() }) {
+async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(), configuracion = {} }) {
+  const taller=configuracion.area==='taller';
+  const coleccion=taller?'inventarioTaller':'inventarioServicio',movimientos=taller?'inventarioTallerMovimientos':'inventarioServicioMovimientos';
+  const rolesCrear=taller?['jefe_taller','planificador']:['jefe_taller','planificador','bodeguero'];
+  if(taller&&['crear','editar'].includes(datos.accion)&&!rolesCrear.includes(usuario?.rol))fallo('permission-denied','Solo Jefe de Taller y Planificador pueden preparar repuestos de Taller.');
   if (!usuario?.activo || !usuario.empresaId || !usuario.sucursalId ||
     !["jefe_taller","planificador","bodeguero"].includes(usuario.rol)) fallo("permission-denied", "No puedes modificar este inventario.");
   if (!idValido(datos.ordenId)) fallo("invalid-argument", "La orden no es válida.");
-  const ordenRef = db.collection("inventarioServicio").doc(datos.ordenId);
+  const ordenRef = db.collection(coleccion).doc(datos.ordenId);
   const accion = datos.accion;
   const movimiento = ["recibir","retirar","devolver"].includes(accion);
   if (!movimiento && !["crear","editar","ubicar",...ACCIONES_CIERRE].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
@@ -61,7 +65,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       if (!valida || fecha > hoyChile || fecha < "2000-01-01") fallo("invalid-argument", "La fecha del movimiento debe ser válida y no puede estar en el futuro.");
     }
     huella = crypto.createHash("sha256").update(JSON.stringify({accion,lineas:datos.lineas,rutas:datos.rutas,fechaRecepcion:datos.fechaRecepcion || "",retiraId:datos.retiraId || "",...(accion === "devolver" ? {retiroId:datos.retiroId,devuelveNombre:texto(datos.devuelveNombre,180),motivo:texto(datos.motivo,500),estadoDevolucion:datos.estadoDevolucion,fechaDevolucion:datos.fechaDevolucion} : {})})).digest("hex");
-    const prefijo = `empresas/${usuario.empresaId}/inventarioServicio/${usuario.sucursalId}/${datos.ordenId}/${datos.movimientoId}/`;
+    const prefijo = `empresas/${usuario.empresaId}/${coleccion}/${usuario.sucursalId}/${datos.ordenId}/${datos.movimientoId}/`;
     for (const ruta of datos.rutas) {
       if (typeof ruta !== "string" || !ruta.startsWith(prefijo) || !ruta.slice(prefijo.length) || ruta.slice(prefijo.length).includes("/") || ruta.split("/").some(p=>[".",".."].includes(p))) {
         fallo("permission-denied", "La evidencia no corresponde a este movimiento.");
@@ -87,12 +91,15 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     }
     const orden=ordenSnap.data();
     if (ordenSnap.exists && (orden.empresaId !== usuario.empresaId || orden.sucursalId !== usuario.sucursalId)) fallo("permission-denied", "La OS pertenece a otra empresa o sucursal.");
-    if(ACCIONES_CIERRE.includes(accion))return gestionarCierre({tx,db,ordenRef,orden,datos,usuario:{...perfil,uid:usuario.uid},ahora});
+    const espejo=configuracion.adaptador?await configuracion.adaptador.leer(tx,orden,datos):null;
+    const sincronizar=actual=>configuracion.adaptador?.escribir(tx,espejo,actual);
+    if(ACCIONES_CIERRE.includes(accion))return gestionarCierre({tx,db,ordenRef,orden,datos,usuario:{...perfil,uid:usuario.uid},ahora,coleccionMovimientos:movimientos,rolAprobador:taller?'jefe_taller':'planificador'});
     if(orden?.cerrada && !movimiento && accion!=="crear")fallo("failed-precondition","La OS está cerrada y no admite modificaciones.");
     if (accion === "ubicar") {
       if (!ordenSnap.exists) fallo("not-found","La OS no existe.");
       if (datos.version !== orden.version) fallo("failed-precondition","La OS cambió. Recarga sus datos.");
       if (!texto(datos.ubicacion,180)) fallo("invalid-argument","Indica una ubicación.");
+      sincronizar({...orden,ubicacion:texto(datos.ubicacion,180)});
       tx.update(ordenRef,{ubicacion:texto(datos.ubicacion,180),ubicacionAnterior:orden.ubicacion || "",ubicacionActualizadaPor:usuario.uid,fechaUbicacion:ahora,version:orden.version+1,fechaActualizacion:ahora});
       return {ok:true,ordenId:datos.ordenId};
     }
@@ -102,7 +109,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       const nuevos=normalizarItems(datos.items);
       let referenciaExcel = null;
       if (datos.referenciaExcel != null) {
-        if (accion !== "crear" || usuario.rol !== "bodeguero") fallo("permission-denied", "Solo Bodega puede importar el inventario de Servicio.");
+        if (accion !== "crear" || !(taller?rolesCrear:["bodeguero"]).includes(usuario.rol)) fallo("permission-denied", "Solo Bodega puede importar el inventario de Servicio.");
         const origen=datos.referenciaExcel;
         if (!origen || typeof origen !== "object" || !texto(origen.archivo,180) || !texto(origen.hoja,100) ||
           !Array.isArray(origen.filas) || !origen.filas.length || origen.filas.length>100) fallo("invalid-argument", "Revisa el origen de la importación.");
@@ -120,6 +127,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       if (accion === "editar" && (!ordenSnap.exists || datos.version !== orden.version)) fallo("failed-precondition", "La OS cambió. Recarga sus datos antes de editar.");
       if (accion === "editar" && orden.items.some(i=>i.recibido>0 || i.retirado>0)) fallo("failed-precondition", "La OS ya tiene movimientos. Sus datos se conservan para mantener la trazabilidad.");
       const items=nuevos.map(i=>({...i,recibido:0,retirado:0}));
+      sincronizar({...identificacion,items,ubicacion:texto(datos.ubicacion,180)});
       tx.set(ordenRef,{...identificacion,ubicacion:texto(datos.ubicacion,180),empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,items,...resumenServicio(items),
         version:(orden?.version || 0)+1,creadoPor:orden?.creadoPor || usuario.uid,fechaIngreso:orden?.fechaIngreso ?? ahora,
         ...(referenciaExcel ? {referenciaExcel} : orden?.referenciaExcel ? {referenciaExcel:orden.referenciaExcel} : {}),
@@ -127,7 +135,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       return {ok:true,ordenId:datos.ordenId};
     }
     if (!ordenSnap.exists) fallo("not-found", "La OS no existe.");
-    const movRef=db.collection("inventarioServicioMovimientos").doc(`${datos.ordenId}_${datos.movimientoId}`);
+    const movRef=db.collection(movimientos).doc(`${datos.ordenId}_${datos.movimientoId}`);
     const previo=await tx.get(movRef);
     if (previo.exists) {
       if (previo.data().huella !== huella || previo.data().registradoPor !== usuario.uid) fallo("already-exists", "El identificador corresponde a otro movimiento.");
@@ -143,7 +151,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     }
     let retiroRef, retiroOrigen;
     if (accion === "devolver") {
-      retiroRef=db.collection("inventarioServicioMovimientos").doc(`${datos.ordenId}_${datos.retiroId}`);
+      retiroRef=db.collection(movimientos).doc(`${datos.ordenId}_${datos.retiroId}`);
       const snap=await tx.get(retiroRef);retiroOrigen=snap.data();
       if (!snap.exists || retiroOrigen.tipo!=="retiro" || retiroOrigen.ordenId!==datos.ordenId || retiroOrigen.empresaId!==usuario.empresaId || retiroOrigen.sucursalId!==usuario.sucursalId) fallo("permission-denied","El retiro no corresponde a esta OS y sucursal.");
       const fechaRetiroChile=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit"}).format(retiroOrigen.fechaRetiro);
@@ -165,6 +173,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       i[accion === "recibir" ? "recibido" : "retirado"]+=l.cantidad;
       return {itemId:i.id,np:i.np,descripcion:i.descripcion,cantidad:l.cantidad};
     });
+    sincronizar({...orden,items});
     if (retiroRef) tx.update(retiroRef,{cantidadesDevueltas:devueltas});
     tx.update(ordenRef,{items,...resumenServicio(items),version:orden.version+1,fechaActualizacion:ahora,actualizadoPor:usuario.uid,
       ...(accion === "devolver" && orden.cierreEstado==="pendiente" ? {cierreEstado:"invalidada",cierreInvalidacion:{solicitudId:orden.cierreSolicitud.id,fecha:ahora,motivo:"Devolución registrada después de solicitar cierre",por:usuario.uid}} : {}),

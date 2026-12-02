@@ -2542,3 +2542,48 @@ test('la bandeja de cierre se consulta por empresa y sucursal y ningún cliente 
  await assertFails(getDoc(doc(db,'inventarioServicio','cierre-ajeno')));
  for(const uid of ['planificador-a','bodeguero-a','jefe-a'])await assertFails(updateDoc(doc(firestoreComo(uid),'inventarioServicio','cierre-propio'),{cerrada:true,cierreEstado:'aprobado'}));
 });
+
+test("Taller permite consultar solo el inventario y movimientos de la sucursal y bloquea toda escritura directa",async()=>{
+  await testEnv.withSecurityRulesDisabled(async c=>{
+    for(const coleccion of ["inventarioTaller","inventarioTallerMovimientos"]){
+      await setDoc(doc(c.firestore(),coleccion,"servicio-a"),{empresaId:"empresa-a",sucursalId:"sucursal-a",ordenId:"servicio-a",fechaActualizacion:1,fechaRegistro:1});
+      await setDoc(doc(c.firestore(),coleccion,"servicio-ajeno"),{empresaId:"empresa-a",sucursalId:"sucursal-a2",ordenId:"servicio-ajeno",fechaActualizacion:1,fechaRegistro:1});
+    }
+  });
+  for(const coleccion of ["inventarioTaller","inventarioTallerMovimientos"]){
+    for(const uid of ["jefe-a","planificador-a","bodeguero-a","admin-sucursal-a"]){
+      const db=firestoreComo(uid),ref=doc(db,coleccion,"servicio-a");
+      await assertSucceeds(getDoc(ref));
+      await assertSucceeds(getDocs(query(collection(db,coleccion),where("empresaId","==","empresa-a"),where("sucursalId","==","sucursal-a"))));
+      await assertFails(getDoc(doc(db,coleccion,"servicio-ajeno")));
+      await assertFails(updateDoc(ref,{recibido:100}));await assertFails(deleteDoc(ref));
+      await assertFails(setDoc(doc(db,coleccion,"nuevo"),{empresaId:"empresa-a",sucursalId:"sucursal-a"}));
+    }
+    for(const uid of ["tecnico-a","supervisor-a","sheq-a","super-admin","taller-b"])await assertFails(getDoc(doc(firestoreComo(uid),coleccion,"servicio-a")));
+    await assertSucceeds(getDoc(doc(firestoreComo("admin-a"),coleccion,"servicio-ajeno")));
+  }
+});
+
+test("los respaldos de Taller se leen solo en la empresa y sucursal autorizadas y no se escriben directamente",async()=>{
+  const ruta="empresas/empresa-a/inventarioTaller/sucursal-a/servicio-a/movimiento/foto.jpg";
+  await testEnv.withSecurityRulesDisabled(async c=>{
+    await setDoc(doc(c.firestore(),"inventarioTaller","servicio-a"),{empresaId:"empresa-a",sucursalId:"sucursal-a"});
+    await uploadBytes(ref(c.storage(),ruta),new Uint8Array([255,216,255]),{contentType:"image/jpeg"});
+  });
+  for(const uid of ["jefe-a","planificador-a","bodeguero-a","admin-sucursal-a","admin-a"])await assertSucceeds(getBytes(ref(storageComo(uid),ruta)));
+  for(const uid of ["taller-a2","taller-b","tecnico-a","sheq-a","super-admin"])await assertFails(getBytes(ref(storageComo(uid),ruta)));
+  for(const uid of ["bodeguero-a","jefe-a","admin-a"]){
+    await assertFails(deleteObject(ref(storageComo(uid),ruta)));
+    await assertFails(uploadBytes(ref(storageComo(uid),ruta),new Uint8Array([255,216,255]),{contentType:"image/jpeg"}));
+  }
+});
+
+
+test('los repuestos de Taller sincronizados por el servidor no pueden alterarse por rutas antiguas',async()=>{
+ await testEnv.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'inventarioItems','espejo-taller'),{empresaId:'empresa-a',sucursalId:'sucursal-a',inventarioTallerId:'t1',datos:{NP:'NP1'},creadoPor:'jefe-a',recibido:false,estado:'Parcial'});});
+ for(const uid of ['jefe-a','planificador-a','bodeguero-a']){
+  const db=firestoreComo(uid),r=doc(db,'inventarioItems','espejo-taller');
+  await assertSucceeds(getDoc(r));await assertFails(updateDoc(r,{recibido:true,estado:'Completa'}));await assertFails(deleteDoc(r));await assertFails(updateDoc(r,{inventarioTallerId:deleteField()}));
+  await assertFails(setDoc(doc(db,'inventarioItems','falso'),{empresaId:'empresa-a',sucursalId:'sucursal-a',inventarioTallerId:'t2',datos:{NP:'NP2'},creadoPor:uid}));
+ }
+});

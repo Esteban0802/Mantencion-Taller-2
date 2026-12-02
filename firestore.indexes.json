@@ -271,7 +271,10 @@
           "order": "ASCENDING"
         }
       ]
-    }
+    },
+    {"collectionGroup": "inventarioTaller", "queryScope": "COLLECTION", "fields": [{"fieldPath": "empresaId", "order": "ASCENDING"}, {"fieldPath": "sucursalId", "order": "ASCENDING"}, {"fieldPath": "fechaActualizacion", "order": "DESCENDING"}]},
+    {"collectionGroup": "inventarioTallerMovimientos", "queryScope": "COLLECTION", "fields": [{"fieldPath": "empresaId", "order": "ASCENDING"}, {"fieldPath": "sucursalId", "order": "ASCENDING"}, {"fieldPath": "ordenId", "order": "ASCENDING"}, {"fieldPath": "fechaRegistro", "order": "DESCENDING"}]},
+    {"collectionGroup": "inventarioTaller", "queryScope": "COLLECTION", "fields": [{"fieldPath": "empresaId", "order": "ASCENDING"}, {"fieldPath": "sucursalId", "order": "ASCENDING"}, {"fieldPath": "cierreEstado", "order": "ASCENDING"}]}
   ],
   "fieldOverrides": [
     { "collectionGroup": "otsPapelera", "fieldPath": "orden", "indexes": [] },

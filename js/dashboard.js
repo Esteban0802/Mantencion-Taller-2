@@ -171,6 +171,11 @@ async function iniciarDashboard() {
   aplicarModulosDashboard();
   configurarNavegacionPorPermisos();
   iniciarInventarioAlertasTiempoReal();
+  if(usuario.rol==="jefe_taller" && usuario.empresaId && usuario.sucursalId && moduloActivo(empresaActualDashboard,"inventario")){
+    const root=document.createElement("div");root.className="servicio-inventario";
+    document.querySelector(".main-content .header")?.after(root);
+    import("./inventario-servicio-cierres.js?v=20261202-1").then(m=>m.iniciarBandejaCierres({area:"taller",usuario,empresaId:usuario.empresaId,sucursalId:usuario.sucursalId}).montar(root)).catch(()=>{root.textContent="No se pudieron consultar los cierres de Taller. Recarga para reintentar.";});
+  }
 
   if (
     puedeVerOrdenesServicio(

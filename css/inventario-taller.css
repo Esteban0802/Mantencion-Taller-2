@@ -73,3 +73,9 @@
  body.inventario-page .inventario-modal-acciones{position:relative;bottom:auto;display:flex!important;flex-wrap:wrap;margin:20px 0 0!important;padding:16px 0 0!important;box-shadow:none;background:#f6f9fc}
  .inventario-page .inventario-modal-acciones button{flex:1 1 130px}
 }
+
+/* Los saldos anteriores permanecen separados del control por movimientos. */
+#btnImportarInventario[hidden],#btnAgregarInventario[hidden]{display:none!important}
+.taller-registros-anteriores{margin-top:28px;padding:20px;border:1px solid #d2e1ef;border-radius:18px;background:#f5f9fd;color:#244763}
+.taller-registros-anteriores>summary{cursor:pointer;font-weight:700;line-height:1.6}
+.taller-registros-anteriores>p{font-size:13px;line-height:1.6;margin:12px 0 20px;color:#58748f}

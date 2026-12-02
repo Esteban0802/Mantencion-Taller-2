@@ -1,5 +1,5 @@
-import {iniciarBandejaCierres,puedeSolicitarCierreServicio} from "./inventario-servicio-cierres.js?v=20261201-5";
-import {filtrarServicio,resumenInventarioServicio,filasInventarioServicio,filasMovimientosServicio,cargarPDFServicio,crearComprobanteServicio} from "./inventario-servicio-informes.js?v=20261201-5";
+import {iniciarBandejaCierres,puedeSolicitarCierreServicio} from "./inventario-servicio-cierres.js?v=20261202-1";
+import {filtrarServicio,resumenInventarioServicio,filasInventarioServicio,filasMovimientosServicio,cargarPDFServicio,crearComprobanteServicio} from "./inventario-servicio-informes.js?v=20261202-1";
 import {crearCacheServicio,archivosUnicosServicio,huellaArchivoServicio} from "./inventario-servicio-cache.js?v=20261201-1";
 import { app, db, storage } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -13,7 +13,7 @@ import { abrirVisorEvidencias } from "./visor-evidencias.js";
 import { cargarExcel } from "./cargar-excel.js";
 import { CAMPOS_SERVICIO_EXCEL, detectarColumnasServicio, detectarFilaServicio, analizarFilasServicio, prepararImportacionServicio } from "./inventario-servicio-excel.js?v=20261129-1";
 
-const guardar = httpsCallable(getFunctions(app,"us-central1"),"gestionarInventarioServicio",{timeout:120000});
+
 const uuid = () => crypto.randomUUID();
 const fecha = valor => valor ? new Date(typeof valor === "string" && valor.length === 10 ? valor + "T12:00:00" : valor).toLocaleString("es-CL",typeof valor === "string" && valor.length === 10 ? {dateStyle:"medium"} : {dateStyle:"medium",timeStyle:"short"}) : "—";
 const hoy = () => new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -21,7 +21,11 @@ const estadoVisible=o=>o.cerrada?"Cerrada":o.cierreEstado==="pendiente"?"Cierre 
 const claseEstado = estado => ["Retirado","Cerrada"].includes(estado) ? "retirado" : estado.includes("parcial")||estado==="Cierre pendiente" ? "parcial" : "";
 const boton = (texto, atributo, secundario = false) => `<button type="button" class="btn-${secundario ? "secondary" : "primary"}-inventario" ${atributo}>${texto}</button>`;
 
-export function iniciarInventarioServicio({ root, obtenerContexto }) {
+export function iniciarInventarioServicio({ root, obtenerContexto, area="servicio" }) {
+  const taller=area==="taller", etiqueta=taller?"Taller":"Servicio";
+  const coleccion=taller?"inventarioTaller":"inventarioServicio", movimientos=coleccion+"Movimientos";
+  const guardar=httpsCallable(getFunctions(app,"us-central1"),taller?"gestionarInventarioTaller":"gestionarInventarioServicio",{timeout:120000});
+  const puedeImportar=()=>taller?puedeCrear():puedeMover();
   root.classList.add("servicio-inventario");
   let ordenes=[],cursor=null,hayMas=false,ambito="",busqueda="",solicitud=0,ocupado=false;
   let estadoFiltro="",clienteFiltro="",ubicacionFiltro="",listaCompleta=false,explorando=false;
@@ -30,9 +34,9 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   let fechaLista=0;
   document.addEventListener("visibilitychange",()=>{if(document.hidden)cache.limpiar();});
   const contexto=()=>obtenerContexto();
-  const puedeCrear=()=>["jefe_taller","planificador","bodeguero"].includes(contexto().usuario.rol);
+  const puedeCrear=()=>(taller?["jefe_taller","planificador"]:["jefe_taller","planificador","bodeguero"]).includes(contexto().usuario.rol);
   const puedeMover=()=>contexto().usuario.rol === "bodeguero";
-  const clavePendiente=id=>`vectaria_servicio_${contexto().usuario.uid}_${contexto().empresaId}_${contexto().sucursalId}_${id}`;
+  const clavePendiente=id=>`vectaria_${area}_${contexto().usuario.uid}_${contexto().empresaId}_${contexto().sucursalId}_${id}`;
   const filtros=()=>[where("empresaId","==",contexto().empresaId),where("sucursalId","==",contexto().sucursalId)];
   function pendiente(id) { try { return JSON.parse(sessionStorage.getItem(clavePendiente(id)) || "null"); } catch { return null; } }
   function mostrarError(nodo,error){nodo.textContent=error.message || "No se pudo completar la operación. Intenta nuevamente.";}
@@ -41,16 +45,16 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     const lista=filtrarServicio(ordenes,{busqueda,estado:estadoFiltro,cliente:clienteFiltro,ubicacion:ubicacionFiltro});
     const resumen=resumenInventarioServicio(lista);
     const opciones=(campo,actual)=>[...new Set(ordenes.map(o=>o[campo]).filter(Boolean))].sort().map(v=>`<option value="${esc(v)}"${v===actual?' selected':''}>${esc(v)}</option>`).join('');
-    root.innerHTML=`<div class="servicio-cabecera"><div><h3>Repuestos para servicio en terreno</h3><p>Recepción y entrega de repuestos, con respaldo de cada movimiento.</p></div><div class="servicio-acciones">${puedeMover()?boton("Descargar plantilla","data-plantilla-servicio",true):""}${boton("Exportar inventario","data-exportar-servicio",true)}${puedeMover()?boton("Cargar Excel","data-excel-servicio",true):""}${puedeCrear()?boton(puedeMover()?"+ Registrar llegada":"+ Preparar OS","data-crear-servicio"):""}</div></div>
+    root.innerHTML=`<div class="servicio-cabecera"><div><h3>${taller?"Repuestos para Taller":"Repuestos para servicio en terreno"}</h3><p>Recepción y entrega de repuestos, con respaldo de cada movimiento.</p></div><div class="servicio-acciones">${puedeImportar()?boton("Descargar plantilla","data-plantilla-servicio",true):""}${boton("Exportar inventario","data-exportar-servicio",true)}${puedeImportar()?boton("Cargar Excel","data-excel-servicio",true):""}${puedeCrear()?boton(puedeMover()?"+ Registrar llegada":"+ Preparar OS","data-crear-servicio"):""}</div></div>
       <div data-bandeja-cierres></div><div class="servicio-toolbar"><input type="search" data-buscar-servicio aria-label="Buscar OS, cliente, NP, descripción o serie" placeholder="Buscar OS, cliente, NP, descripción o serie…" value="${esc(busqueda)}">${boton("Buscar en todas las OS","data-busqueda-completa",true)}${boton("Actualizar","data-actualizar-servicio",true)}</div>
       <div class="servicio-filtros"><label>Estado<select data-filtro-estado><option value="">Todos</option>${["Pendiente de recepción","Disponible","Retiro parcial","Retirado","Cierre pendiente","Cerrada"].map(e=>`<option${e===estadoFiltro?" selected":""}>${e}</option>`).join("")}</select></label><label>Cliente<select data-filtro-cliente><option value="">Todos</option>${opciones("cliente",clienteFiltro)}</select></label><label>Ubicación<select data-filtro-ubicacion><option value="">Todas</option>${opciones("ubicacion",ubicacionFiltro)}</select></label></div>
       <p class="servicio-ayuda">${lista.length} OS coinciden · ${resumen.pendientes} pendientes de recepción · ${resumen.disponibles} unidades disponibles · ${resumen.danados} dañadas devueltas. Resumen de ${listaCompleta?"todas las OS consultadas":"las OS cargadas"}.</p>
       <p class="servicio-ayuda">${ordenes.length} OS ${listaCompleta?"consultadas en toda la sucursal":"cargadas"} · ${puedeMover()?"Registra los repuestos que llegan o abre una OS para recibir y entregar cantidades parciales.":puedeCrear()?"Prepara la OS y sus cantidades esperadas. Bodega registrará las recepciones y entregas.":"Consulta de repuestos de la sucursal seleccionada."}</p>
       <div class="servicio-lista">${lista.map(o=>`<article class="servicio-os"><div class="servicio-os-header"><div><h4>${esc(o.os)}</h4><p>${esc(o.cliente)} · ${esc(o.equipo)} · Serie ${esc(o.serie)}</p></div><span class="servicio-badge ${claseEstado(estadoVisible(o) || "")}">${esc(estadoVisible(o))}</span></div>
-      <div class="servicio-os-footer"><div class="servicio-cantidades"><strong>${o.disponible || 0}</strong> disponibles · ${o.recibido || 0}/${o.esperado || 0} recibidos · ${o.retirado || 0} retirados<br><small>Ingreso al inventario: ${esc(fecha(o.fechaIngreso))}<br>Ubicación: ${esc(o.ubicacion || "Sin registrar")}<br>Último retiro: ${esc(o.ultimoRetiraNombre || "Ver historial")}</small></div>${boton("Ver repuestos y movimientos",`data-detalle-servicio="${esc(o.id)}"`,true)}</div></article>`).join("") || `<div class="servicio-vacio">${ordenes.length?'No hay OS que coincidan con la búsqueda y los filtros.':'No hay OS de Servicio para mostrar. Los registros de Taller se mantienen en su propia pestaña.'}</div>`}</div>
+      <div class="servicio-os-footer"><div class="servicio-cantidades"><strong>${o.disponible || 0}</strong> disponibles · ${o.recibido || 0}/${o.esperado || 0} recibidos · ${o.retirado || 0} retirados<br><small>Ingreso al inventario: ${esc(fecha(o.fechaIngreso))}<br>Ubicación: ${esc(o.ubicacion || "Sin registrar")}<br>Último retiro: ${esc(o.ultimoRetiraNombre || "Ver historial")}</small></div>${boton("Ver repuestos y movimientos",`data-detalle-servicio="${esc(o.id)}"`,true)}</div></article>`).join("") || `<div class="servicio-vacio">${ordenes.length?'No hay OS que coincidan con la búsqueda y los filtros.':'No hay OS para mostrar en esta área.'}</div>`}</div>
       ${hayMas?`<div class="servicio-acciones">${boton("Cargar 20 OS más","data-mas-servicio",true)}</div>`:""}<p class="servicio-error" role="alert" data-error-lista></p>`;
-    if(contexto().usuario.rol==='planificador' && contexto().sucursalId){
-      if(ambitoBandeja!==ambito){bandejaCierres?.cerrar();bandejaCierres=iniciarBandejaCierres({usuario:contexto().usuario,empresaId:contexto().empresaId,sucursalId:contexto().sucursalId,onAbrirOrden:id=>{cache.limpiar();return detalle(id);},onResuelto:()=>cargar({forzar:true})});ambitoBandeja=ambito;}
+    if(contexto().usuario.rol===(taller?'jefe_taller':'planificador') && contexto().sucursalId){
+      if(ambitoBandeja!==ambito){bandejaCierres?.cerrar();bandejaCierres=iniciarBandejaCierres({area,usuario:contexto().usuario,empresaId:contexto().empresaId,sucursalId:contexto().sucursalId,onAbrirOrden:id=>{cache.limpiar();return detalle(id);},onResuelto:()=>cargar({forzar:true})});ambitoBandeja=ambito;}
       bandejaCierres.montar(root.querySelector('[data-bandeja-cierres]'));
     }
     root.querySelector("[data-buscar-servicio]").oninput=e=>{const inicio=e.target.selectionStart;busqueda=e.target.value;render();const campo=root.querySelector("[data-buscar-servicio]");campo.focus();if(campo.type!=="search")campo.setSelectionRange(inicio,inicio);};
@@ -67,7 +71,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
 
   async function cargar({mas=false,forzar=false}={}) {
     const {empresaId,sucursalId}=contexto();
-    if(!empresaId || !sucursalId){root.innerHTML='<div class="servicio-vacio">Selecciona una sucursal para consultar Servicio.</div>';ambito="";return;}
+    if(!empresaId || !sucursalId){root.innerHTML=`<div class="servicio-vacio">Selecciona una sucursal para consultar ${etiqueta}.</div>`;ambito="";return;}
     const clave=`${empresaId}/${sucursalId}`;
     if(ambito===clave && !mas && !forzar && Date.now()-fechaLista<15000){render();return;}
     if(forzar || ambito!==clave)cache.limpiar();
@@ -76,10 +80,10 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     if(!mas || ambito!==clave){ordenes=[];cursor=null;hayMas=false;busqueda="";listaCompleta=false;estadoFiltro="";clienteFiltro="";ubicacionFiltro="";}
     if(ambito!==clave){bandejaCierres?.cerrar();bandejaCierres=null;ambitoBandeja="";}
     ambito=clave;
-    root.innerHTML='<div class="servicio-vacio" role="status">Cargando OS de Servicio…</div>';
+    root.innerHTML=`<div class="servicio-vacio" role="status">Cargando OS de ${etiqueta}…</div>`;
     try {
       const base=[...filtros(),orderBy("fechaActualizacion","desc"),...(mas&&cursor?[startAfter(cursor)]:[]),limit(20)];
-      const snap=await getDocs(query(collection(db,"inventarioServicio"),...base));
+      const snap=await getDocs(query(collection(db,coleccion),...base));
       if(turno!==solicitud)return;
       const mapa=new Map(ordenes.map(o=>[o.id,o]));snap.docs.forEach(d=>mapa.set(d.id,{id:d.id,...d.data()}));ordenes=[...mapa.values()];
       fechaLista=Date.now();cursor=snap.docs.at(-1) || cursor;hayMas=snap.size===20;listaCompleta=!hayMas;render();
@@ -96,7 +100,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     try{
       while(d.open){
         d.querySelector('[data-progreso]').textContent=`${mapa.size} OS consultadas… Puedes cerrar para cancelar.`;
-        const snap=await getDocs(query(collection(db,"inventarioServicio"),...filtros(),orderBy("fechaActualizacion","desc"),...(ultimo?[startAfter(ultimo)]:[]),limit(100)));
+        const snap=await getDocs(query(collection(db,coleccion),...filtros(),orderBy("fechaActualizacion","desc"),...(ultimo?[startAfter(ultimo)]:[]),limit(100)));
         if(scope!==ambito || turno!==solicitud || !d.open)return false;
         snap.docs.forEach(x=>mapa.set(x.id,{id:x.id,...x.data()}));ultimo=snap.docs.at(-1)||ultimo;
         if(snap.size<100){ordenes=[...mapa.values()];cursor=ultimo;hayMas=false;listaCompleta=true;fechaLista=Date.now();render();d.close();return true;}
@@ -110,7 +114,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     XLSX.utils.book_append_sheet(libro,sheet,hoja);XLSX.writeFile(libro,nombre);
   }
   async function plantilla(){
-    try{await guardarLibro([['Cliente','OS','Equipo','Serie','NP','Descripción','Cantidad','Ubicación']],"Vectaria_Plantilla_Servicio.xlsx","Servicio");}
+    try{await guardarLibro([['Cliente','OS','Equipo','Serie','NP','Descripción','Cantidad','Ubicación']],`Vectaria_Plantilla_${etiqueta}.xlsx`,etiqueta);}
     catch(e){mostrarError(root.querySelector('[data-error-lista]'),e);}
   }
   async function exportarInventario(){
@@ -121,7 +125,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     const d=dialogo('Exportar movimientos',o.os,'<p role="status">Consultando historial completo de esta OS…</p>');
     await ejecutarDialogo(d,async()=>{
       const scope=ambito,movs=[];let cursor;
-      do{const snap=await getDocs(query(collection(db,'inventarioServicioMovimientos'),...filtros(),where('ordenId','==',o.id),orderBy('fechaRegistro','desc'),...(cursor?[startAfter(cursor)]:[]),limit(100)));
+      do{const snap=await getDocs(query(collection(db,movimientos),...filtros(),where('ordenId','==',o.id),orderBy('fechaRegistro','desc'),...(cursor?[startAfter(cursor)]:[]),limit(100)));
         if(scope!==ambito)throw Error('La sucursal cambió. Abre nuevamente la OS.');
         movs.push(...snap.docs.map(x=>x.data()));cursor=snap.size===100?snap.docs.at(-1):null;
       }while(cursor);
@@ -132,7 +136,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   function dialogo(titulo,os,contenido) {
     const dialog=document.createElement("dialog");dialog.className="servicio-dialog servicio-inventario";
     const tituloId="servicio-dialog-"+uuid();dialog.setAttribute("aria-labelledby",tituloId);
-    dialog.innerHTML=`<div class="servicio-dialog-header"><div><small>${esc(os || "INVENTARIO · SERVICIO")}</small><h3 id="${tituloId}">${esc(titulo)}</h3></div><button type="button" class="servicio-cerrar" aria-label="Cerrar" title="Cerrar ventana"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="servicio-dialog-body">${contenido}<p class="servicio-error" role="alert" data-error></p></div>`;
+    dialog.innerHTML=`<div class="servicio-dialog-header"><div><small>${esc(os || "INVENTARIO · ${etiqueta.toUpperCase()}")}</small><h3 id="${tituloId}">${esc(titulo)}</h3></div><button type="button" class="servicio-cerrar" aria-label="Cerrar" title="Cerrar ventana"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div><div class="servicio-dialog-body">${contenido}<p class="servicio-error" role="alert" data-error></p></div>`;
     document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove());
     dialog.querySelector(".servicio-cerrar").onclick=()=>dialog.close();
     dialog.showModal();return dialog;
@@ -161,7 +165,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     const cargas=preparados?archivos:await prepararRespaldos(archivos),rutas=[];
     try{
       for(const a of cargas){
-        const ruta=`empresas/${contexto().empresaId}/inventarioServicio/${contexto().sucursalId}/${ordenId}/${movimientoId}/${await huellaArchivoServicio(a)}_${a.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)}`;
+        const ruta=`empresas/${contexto().empresaId}/${coleccion}/${contexto().sucursalId}/${ordenId}/${movimientoId}/${await huellaArchivoServicio(a)}_${a.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-120)}`;
         await uploadBytes(ref(storage,ruta),a,{contentType:a.type || "application/pdf"});rutas.push(ruta);
       }
     }catch(error){await Promise.allSettled(rutas.map(r=>deleteObject(ref(storage,r))));throw error;}
@@ -172,7 +176,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     if(!puedeCrear() || !contexto().sucursalId)return;
     const ordenId=orden?.id || uuid(),llegada=puedeMover()&&!orden,movimientoId=uuid();
     let ordenPreparada=null,payloadLlegada=null,archivosLlegada=[],archivosPreparados=false;
-    const d=dialogo(orden?"Editar OS de Servicio":llegada?"Registrar llegada de repuestos":"Preparar OS de Servicio",orden?.os,`<p class="servicio-ayuda">${llegada?"Ingresa los repuestos que llegaron y adjunta el respaldo. Quién recibe y la fecha de ingreso al sistema se guardan automáticamente.":"Define los repuestos esperados. Las cantidades recibidas se registran después desde Bodega."}</p><form data-form-orden><div class="servicio-grid">${[["cliente","Cliente"],["os","OS"],["equipo","Equipo"],["serie","Serie"]].map(([k,label])=>`<label>${label}<input name="${k}" value="${esc(orden?.[k] || "")}" maxlength="180" required></label>`).join("")}<label>Ubicación<input name="ubicacion" value="${esc(orden?.ubicacion || "")}" maxlength="180" placeholder="Estante, nivel o caja"></label>${llegada?`<label>Fecha real de recepción<input name="fechaRecepcion" type="date" value="${hoy()}" max="${hoy()}" required></label><label>Quién recibe<input readonly value="${esc(contexto().usuario.nombreCompleto || contexto().usuario.nombre || "Usuario")}"></label>`:""}</div><div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>${llegada?"Cantidad recibida":"Cantidad esperada"}</th><th></th></tr></thead><tbody data-repuestos>${(orden?.items || [{}]).map(filaRepuesto).join("")}</tbody></table></div>${llegada?`<label class="servicio-campo-archivo">Evidencias de recepción<input name="evidenciasLlegada" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.pdf" required><small>De 1 a 10 fotografías o PDF, de hasta 20 MB por archivo.</small></label><p class="servicio-ayuda">La fecha y el responsable del retiro se registrarán al entregar los repuestos.</p>`:""}<div class="servicio-acciones">${boton("+ Agregar repuesto","data-agregar",true)}<button type="submit" class="btn-primary-inventario">${llegada?"Guardar recepción":"Guardar OS"}</button></div></form>`);
+    const d=dialogo(orden?`Editar OS de ${etiqueta}`:llegada?"Registrar llegada de repuestos":`Preparar OS de ${etiqueta}`,orden?.os,`<p class="servicio-ayuda">${llegada?"Ingresa los repuestos que llegaron y adjunta el respaldo. Quién recibe y la fecha de ingreso al sistema se guardan automáticamente.":"Define los repuestos esperados. Las cantidades recibidas se registran después desde Bodega."}</p><form data-form-orden><div class="servicio-grid">${[["cliente","Cliente"],["os","OS"],["equipo","Equipo"],["serie","Serie"]].map(([k,label])=>`<label>${label}<input name="${k}" value="${esc(orden?.[k] || "")}" maxlength="180" required></label>`).join("")}<label>Ubicación<input name="ubicacion" value="${esc(orden?.ubicacion || "")}" maxlength="180" placeholder="Estante, nivel o caja"></label>${llegada?`<label>Fecha real de recepción<input name="fechaRecepcion" type="date" value="${hoy()}" max="${hoy()}" required></label><label>Quién recibe<input readonly value="${esc(contexto().usuario.nombreCompleto || contexto().usuario.nombre || "Usuario")}"></label>`:""}</div><div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>${llegada?"Cantidad recibida":"Cantidad esperada"}</th><th></th></tr></thead><tbody data-repuestos>${(orden?.items || [{}]).map(filaRepuesto).join("")}</tbody></table></div>${llegada?`<label class="servicio-campo-archivo">Evidencias de recepción<input name="evidenciasLlegada" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.pdf" required><small>De 1 a 10 fotografías o PDF, de hasta 20 MB por archivo.</small></label><p class="servicio-ayuda">La fecha y el responsable del retiro se registrarán al entregar los repuestos.</p>`:""}<div class="servicio-acciones">${boton("+ Agregar repuesto","data-agregar",true)}<button type="submit" class="btn-primary-inventario">${llegada?"Guardar recepción":"Guardar OS"}</button></div></form>`);
     const tabla=d.querySelector("[data-repuestos]");
     if(llegada)d.querySelector("[name=evidenciasLlegada]").onchange=()=>{if(!ordenPreparada)archivosPreparados=false;};
     tabla.onclick=e=>{if(e.target.closest("[data-quitar]") && tabla.rows.length>1)e.target.closest("tr").remove();};
@@ -203,8 +207,8 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   }
 
   function abrirExcel() {
-    if(!puedeMover() || !contexto().sucursalId)return;
-    const d=dialogo("Cargar inventario de Servicio desde Excel",null,`<p class="servicio-ayuda">Importa las OS y sus repuestos desde un inventario existente. Primero podrás elegir la hoja, asociar sus columnas y revisar los datos.</p><label class="servicio-campo-archivo">Archivo Excel<input type="file" data-archivo-excel accept=".xlsx,.xls"><small>Máximo 5 MB, 500 filas y 100 OS por carga. Las columnas obligatorias son cliente, OS, equipo, serie, NP, descripción y cantidad.</small></label><div data-config-excel></div><div data-preview-excel></div><p class="servicio-ayuda">Las fechas y responsables que ya figuren en el archivo se conservarán como referencia de origen. Para dejar repuestos disponibles, confirma luego su recepción con evidencia; no se crearán retiros ni responsables ficticios.</p>`);
+    if(!puedeImportar() || !contexto().sucursalId)return;
+    const d=dialogo(`Cargar inventario de ${etiqueta} desde Excel`,null,`<p class="servicio-ayuda">Importa las OS y sus repuestos desde un inventario existente. Primero podrás elegir la hoja, asociar sus columnas y revisar los datos.</p><label class="servicio-campo-archivo">Archivo Excel<input type="file" data-archivo-excel accept=".xlsx,.xls"><small>Máximo 5 MB, 500 filas y 100 OS por carga. Las columnas obligatorias son cliente, OS, equipo, serie, NP, descripción y cantidad.</small></label><div data-config-excel></div><div data-preview-excel></div><p class="servicio-ayuda">Las fechas y responsables que ya figuren en el archivo se conservarán como referencia de origen. Para dejar repuestos disponibles, confirma luego su recepción con evidencia; no se crearán retiros ni responsables ficticios.</p>`);
     let XLSX,libro,archivoNombre,filas=[],inicio=0,planes=null,seleccion="";
     const config=d.querySelector("[data-config-excel]"),preview=d.querySelector("[data-preview-excel]");
     d.querySelector("[data-archivo-excel]").onchange=e=>{
@@ -267,7 +271,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
   async function detalle(id) {
     const d=dialogo("Repuestos y movimientos",ordenes.find(o=>o.id===id)?.os,'<p role="status">Cargando detalle…</p>');
     try {
-      const snap=await cache.leer(`${ambito}/os/${id}`,()=>getDoc(doc(db,"inventarioServicio",id)));
+      const snap=await cache.leer(`${ambito}/os/${id}`,()=>getDoc(doc(db,coleccion,id)));
       if(!d.open)return;
       if(!snap.exists())throw Error("La OS ya no está disponible.");
       const o={id:snap.id,...snap.data()};
@@ -281,11 +285,11 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
         <div class="servicio-operaciones"><span class="servicio-etiqueta">Registrar movimiento</span><div class="servicio-acciones">${!o.cerrada&&puedeCrear()&&!o.recibido?boton("Editar datos y repuestos","data-editar",true):""}${!o.cerrada&&puedeMover()?`${boton("Cambiar ubicación","data-ubicar",true)}${boton("Registrar recepción","data-recibir",true)}${boton("Registrar retiro","data-retirar")}${puedeSolicitarCierreServicio(o)?boton("Solicitar cierre","data-solicitar-cierre",true):""}`:""}</div></div>
         <div class="servicio-utilidades">${boton("Actualizar detalle","data-refrescar-detalle",true)}${boton("Exportar movimientos de esta OS","data-exportar-movimientos",true)}</div><p class="servicio-nota-actualizacion">Usa Actualizar detalle para consultar los últimos cambios.</p><div class="servicio-seccion-titulo servicio-historial-titulo"><div><h4>Historial de recepciones, retiros y devoluciones</h4><p>Responsables, cantidades y evidencias de cada movimiento.</p></div></div><div class="servicio-historial" data-historial></div><div class="servicio-acciones">${boton("Cargar movimientos anteriores","data-mas-historial",true)}</div><p class="servicio-error" role="alert" data-error></p>`;
       if(o.cierreEstado){
-        const estado={pendiente:'Cierre pendiente de revisión del Planificador',aprobado:'OS cerrada por el Planificador',rechazado:'Solicitud rechazada',invalidada:'Solicitud invalidada por una devolución'}[o.cierreEstado] || o.cierreEstado;
+        const estado={pendiente:`Cierre pendiente de revisión del ${taller?"Jefe de Taller":"Planificador"}`,aprobado:`OS cerrada por el ${taller?"Jefe de Taller":"Planificador"}`,rechazado:'Solicitud rechazada',invalidada:'Solicitud invalidada por una devolución'}[o.cierreEstado] || o.cierreEstado;
         const aviso=document.createElement('section');aviso.className='servicio-origen';aviso.innerHTML=`<strong>${esc(estado)}</strong><p>${esc(o.cierreResolucion?.observacion || o.cierreInvalidacion?.motivo || o.cierreSolicitud?.observacion || '')}</p>${o.cierreResolucion?`<p>${esc(o.cierreResolucion.porNombre)} · ${esc(fecha(o.cierreResolucion.fecha))}</p>`:''}`;body.querySelector('.servicio-identidad').after(aviso);
       }
       d.querySelector('[data-solicitar-cierre]')?.addEventListener('click',()=>{
-        const solicitudId=uuid(),u=dialogo('Solicitar cierre de OS',o.os,`<p>El Planificador de tu sucursal revisará esta solicitud y verificará externamente la realización del trabajo.</p><form><label>Observación<textarea name="observacion" maxlength="500" required></textarea></label><label class="servicio-confirmacion"><input name="confirmacion" type="checkbox" required>Confirmo que todos los repuestos fueron retirados para el servicio de terreno y no hubo devoluciones.</label><button type="submit" class="btn-primary-inventario">Enviar solicitud</button></form>`);
+        const solicitudId=uuid(),u=dialogo('Solicitar cierre de OS',o.os,`<p>El ${taller?"Jefe de Taller":"Planificador"} de tu sucursal revisará esta solicitud y verificará externamente la realización del trabajo.</p><form><label>Observación<textarea name="observacion" maxlength="500" required></textarea></label><label class="servicio-confirmacion"><input name="confirmacion" type="checkbox" required>Confirmo que todos los repuestos fueron retirados para ${taller?"el trabajo de Taller":"el servicio de terreno"} y no hubo devoluciones.</label><button type="submit" class="btn-primary-inventario">Enviar solicitud</button></form>`);
         u.querySelector('form').onsubmit=e=>{e.preventDefault();const form=e.target;ejecutarDialogo(u,async()=>{await guardar({accion:'solicitarCierre',ordenId:o.id,solicitudId,confirmacionRetiro:form.elements.confirmacion.checked,observacion:form.elements.observacion.value});u.close();d.close();await cargar({forzar:true});await detalle(o.id);});};
       });
       d.querySelector("[data-exportar-movimientos]").onclick=()=>exportarMovimientos(o);
@@ -301,7 +305,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
         if(cargando || !d.open)return;cargando=true;
         const b=d.querySelector("[data-mas-historial]");b.disabled=true;
         try{
-          const snap=await cache.leer(`${ambito}/mov/${o.id}/${o.version}/${cursorMov?.id || "inicio"}`,()=>getDocs(query(collection(db,"inventarioServicioMovimientos"),...filtros(),where("ordenId","==",o.id),orderBy("fechaRegistro","desc"),...(cursorMov?[startAfter(cursorMov)]:[]),limit(20))));
+          const snap=await cache.leer(`${ambito}/mov/${o.id}/${o.version}/${cursorMov?.id || "inicio"}`,()=>getDocs(query(collection(db,movimientos),...filtros(),where("ordenId","==",o.id),orderBy("fechaRegistro","desc"),...(cursorMov?[startAfter(cursorMov)]:[]),limit(20))));
           if(!d.open)return;
           if(!cursorMov&&!snap.size)d.querySelector("[data-historial]").textContent="Aún no se han registrado movimientos.";
           d.querySelector("[data-historial]").insertAdjacentHTML("beforeend",snap.docs.map(doc=>{
@@ -355,7 +359,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto }) {
     if(previo?.accion==="devolver"){window.OverTrackUI.mostrarMensaje({titulo:"Devolución pendiente",mensaje:"Abre Registrar devolución en el retiro original para confirmar el movimiento pendiente.",tipo:"advertencia"});return;}
     if(previo)accion=previo.accion;
     const recepcion=accion==="recibir",movimientoId=previo?.movimientoId || uuid();
-    const d=dialogo(recepcion?"Registrar recepción":"Registrar retiro",o.os,`<p class="servicio-ayuda">${recepcion?"Indica la fecha real de llegada y las cantidades recibidas.":"Selecciona el trabajador y las cantidades que se entregarán para terreno."} Las evidencias y el usuario que registra quedarán en el historial.</p>
+    const d=dialogo(recepcion?"Registrar recepción":"Registrar retiro",o.os,`<p class="servicio-ayuda">${recepcion?"Indica la fecha real de llegada y las cantidades recibidas.":`Selecciona el trabajador y las cantidades que se entregarán para ${taller?"Taller":"terreno"}.`} Las evidencias y el usuario que registra quedarán en el historial.</p>
       ${previo?'<p class="servicio-ayuda">Hay un movimiento pendiente de confirmación. Reintenta para comprobar su resultado sin duplicar cantidades.</p>':""}
       <form data-form-movimiento><div class="servicio-grid">${recepcion?`<label>Fecha real de recepción<input type="date" name="fechaRecepcion" max="${hoy()}" value="${esc(previo?.fechaRecepcion || hoy())}" required></label>`:`<label>Quién retira<select name="retiraId" required><option value="">Seleccionar trabajador</option>${contexto().usuariosRetiro.map(u=>`<option value="${esc(u.id)}"${previo?.retiraId===u.id?" selected":""}>${esc(u.nombreCompleto || u.nombre || "Usuario")}</option>`).join("")}</select></label>`}<p class="servicio-ayuda">${recepcion?"Quién recibe: ":"Quién registra la entrega: "}${esc(contexto().usuario.nombreCompleto || contexto().usuario.nombre || "Usuario")}<br>La fecha de registro se guarda automáticamente.</p></div>
       <div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>${recepcion?"Por recibir":"Disponibles"}</th><th>Cantidad de este movimiento</th></tr></thead><tbody>${o.items.map(i=>{

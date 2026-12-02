@@ -34,11 +34,11 @@ async function contexto({ db, usuario, ruta }) {
     permitido = usuario.rol === "sheq" && Boolean(usuario.sucursalId) && empresa.modulos?.sheq !== false &&
       entidad?.exists && entidad.data().empresaId === empresaId && entidad.data().sucursalId === usuario.sucursalId;
     tipos = [...imagenes, "application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"];
-  } else if (grupo === "inventarioServicio") {
+  } else if (["inventarioServicio", "inventarioTaller"].includes(grupo)) {
     const partes = ruta.split("/");
     const ordenId = partes[4], movimientoId = partes[5];
-    const orden = partes.length === 7 ? await db.collection("inventarioServicio").doc(ordenId).get() : null;
-    const movimiento = orden?.exists ? await db.collection("inventarioServicioMovimientos").doc(`${ordenId}_${movimientoId}`).get() : null;
+    const orden = partes.length === 7 ? await db.collection(grupo).doc(ordenId).get() : null;
+    const movimiento = orden?.exists ? await db.collection(grupo+"Movimientos").doc(`${ordenId}_${movimientoId}`).get() : null;
     const sucursalSnap = orden?.exists ? await db.collection("sucursales").doc(sucursal).get() : null;
     permitido = usuario.rol === "bodeguero" && Boolean(usuario.sucursalId) && usuario.sucursalId === sucursal && empresa.modulos?.inventario !== false &&
       orden?.exists && !orden.data().cerrada && orden.data().empresaId === empresaId && orden.data().sucursalId === sucursal && !movimiento?.exists &&
@@ -57,7 +57,7 @@ async function subirArchivoEmpresa({ db, bucket, usuario, datos }) {
   if (bytes.length >= maximo) fallo("invalid-argument", "El archivo supera el tamaño permitido para esta sección.");
   const hash = crypto.createHash("sha256").update(bytes).digest("hex");
   const metadata = await subirConCuota({ db, bucket, empresaId, ruta: datos.ruta, bytes, uid: usuario.uid, hash,
-    cacheControl: datos.ruta.split("/")[2] === "inventarioServicio" ? "private, max-age=3600, immutable" : undefined,
+    cacheControl: ["inventarioServicio", "inventarioTaller"].includes(datos.ruta.split("/")[2]) ? "private, max-age=3600, immutable" : undefined,
     contentType: datos.contentType, verificar: () => contexto({ db, usuario, ruta: datos.ruta }) });
   const token = String(metadata.metadata.firebaseStorageDownloadTokens).split(",")[0];
   return { url: `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(datos.ruta)}?alt=media&token=${token}` };

@@ -27,6 +27,8 @@ let usuariosRetiro = [];
 let puedeEditar = false;
 let puedeGestionarEstados = false;
 let servicioInventario = null;
+let tallerInventario = null;
+let cargandoTallerInventario = null;
 let cargandoServicioInventario = null;
 
 async function mostrarAreaInventario(area) {
@@ -37,9 +39,17 @@ async function mostrarAreaInventario(area) {
     tab.tabIndex = seleccionada ? 0 : -1;
     $("areaInventario" + nombre).hidden = !seleccionada;
   }
+  if (!esServicio) {
+    try {
+      if(!cargandoTallerInventario)cargandoTallerInventario=import("./inventario-servicio.js?v=20261202-1").then(m=>{
+        tallerInventario=m.iniciarInventarioServicio({area:"taller",root:$("inventarioTallerMovimientos"),obtenerContexto:()=>({usuario,empresaId,sucursalId,usuariosRetiro})});
+      }).catch(error=>{cargandoTallerInventario=null;throw error;});
+      await cargandoTallerInventario;await tallerInventario.cargar();
+    }catch(error){await mensaje({titulo:"No se pudo cargar Taller",texto:error.message||"Intenta nuevamente.",tipo:"error"});}
+  }
   if (esServicio) {
     try {
-      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261201-5").then(m => {
+      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261202-1").then(m => {
         servicioInventario = m.iniciarInventarioServicio({ root: $("areaInventarioServicio"), obtenerContexto: () => ({usuario,empresaId,sucursalId,usuariosRetiro}) });
       }).catch(error => { cargandoServicioInventario = null; throw error; });
       await cargandoServicioInventario;
@@ -175,8 +185,10 @@ async function cargarSucursales() {
   }
 
   if (sucursalId) {
-    await cargarUsuariosRetiro(); await cargarInventario();
+    await cargarUsuariosRetiro();
+    if($("registrosAnterioresTaller").open)await cargarInventario();
     if (servicioInventario && !$("areaInventarioServicio").hidden) await servicioInventario.cargar();
+    if(tallerInventario && !$("areaInventarioTaller").hidden)await tallerInventario.cargar();
   }
 }
 
@@ -271,12 +283,12 @@ async function cargarInventario({ reiniciar = true, completo = true } = {}) {
     }
     const existentes = new Set(items.map(item => item.id));
     itemsSnap.docs.forEach(documento => {
-      if (!existentes.has(documento.id)) items.push({ id: documento.id, ...documento.data() });
+      if (!documento.data().inventarioTallerId && !existentes.has(documento.id)) items.push({ id: documento.id, ...documento.data() });
     });
     items.sort((a, b) => (b.fechaActualizacion?.toMillis?.() || 0) - (a.fechaActualizacion?.toMillis?.() || 0));
     if (!totalInventarioServidor) totalInventarioServidor = items.length;
     cursorInventario = itemsSnap.docs.at(-1) || cursorInventario;
-    inventarioCompleto = completo || items.length >= totalInventarioServidor || itemsSnap.empty;
+    inventarioCompleto = completo || itemsSnap.size < REGISTROS_POR_CARGA || itemsSnap.empty;
     filtrarInventario();
   } finally {
     cargaInventarioEnCurso = false;
@@ -797,7 +809,8 @@ function configurarEventos() {
   }
   $("selectorSucursalInventario").addEventListener("change", async e => {
     sucursalId = e.target.value;
-    try { await cargarUsuariosRetiro(); await cargarInventario(); if (servicioInventario) await servicioInventario.cargar(); }
+    try { await cargarUsuariosRetiro();
+    if($("registrosAnterioresTaller").open)await cargarInventario(); if (servicioInventario) await servicioInventario.cargar(); if(tallerInventario)await tallerInventario.cargar(); }
     catch (error) { await mensaje({titulo:"No se pudo cambiar de sucursal",texto:error.message,tipo:"error"}); }
   });
   $("buscarInventario").addEventListener("input", () => {
@@ -870,6 +883,9 @@ function configurarMenuMovil() {
 
 async function iniciar() {
   configurarEventos(); configurarMenuMovil();
+  $("registrosAnterioresTaller").addEventListener("toggle",async()=>{
+    if($("registrosAnterioresTaller").open)try{await cargarInventario({reiniciar:true,completo:true});}catch(error){$("estadoInventario").textContent=error.message||"No se pudieron consultar los registros anteriores.";}
+  });
   $("usuarioNombre").textContent = usuario.nombre || "Usuario";
   $("usuarioRol").textContent = usuario.rol || "Rol";
   const esBodeguero = usuario.rol === "bodeguero";
@@ -887,7 +903,9 @@ async function iniciar() {
     $("menuProgramacionInventario").style.display = moduloActivo(empresa, "programacion") && ["super_admin", "admin_empresa", "admin_sucursal", "jefe_taller", "planificador", "bodeguero"].includes(usuario.rol) ? "" : "none";
     await cargarSucursales();
     const parametros=new URLSearchParams(window.location.search);
-    if(parametros.get("area")==="servicio"){await mostrarAreaInventario("servicio");if(parametros.get("orden"))await servicioInventario.abrirDetalle(parametros.get("orden"));}
+    const area=parametros.get("area")==="servicio"?"servicio":"taller";
+    await mostrarAreaInventario(area);
+    if(parametros.get("orden"))await (area==="servicio"?servicioInventario:tallerInventario).abrirDetalle(parametros.get("orden"));
   } catch (error) { await mensaje({ titulo: "No se pudo cargar Inventario", texto: error.message || "Intenta nuevamente.", tipo: "error" }); }
   finally { window.OverTrackUI?.finalizarCargaPagina?.(); }
 }
