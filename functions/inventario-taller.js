@@ -8,7 +8,7 @@ async function gestionarTaller({db,bucket,usuario,datos,ahora=Date.now()}) {
   if(Array.isArray(datos.items)&&datos.items.length>100)throw Object.assign(new Error('Agrega como máximo 100 repuestos.'),{code:'invalid-argument'});
   const adaptador = {
     async leer(tx,orden,solicitud) {
-      if (!['crear','editar','recibir','retirar','devolver','ubicar'].includes(solicitud.accion)) return [];
+      if (!['crear','editar','recibir','retirar','devolver','ubicar','corregir'].includes(solicitud.accion)) return [];
       const preparar=['crear','editar'].includes(solicitud.accion);
       const ids = new Set(preparar
         ? [...(orden?.items || []),...(Array.isArray(solicitud.items)?solicitud.items:[])].map(i=>i.id)

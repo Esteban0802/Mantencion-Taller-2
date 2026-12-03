@@ -1,3 +1,4 @@
+const {validarCorreccion,corregirMovimiento,lineasVigentes}=require("./inventario-correcciones");
 const {ACCIONES:ACCIONES_CIERRE,gestionarCierre}=require("./inventario-servicio-cierre");
 const crypto = require("node:crypto");
 const fallo = (code, message) => { throw Object.assign(new Error(message), { code }); };
@@ -40,11 +41,12 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
   const ordenRef = db.collection(coleccion).doc(datos.ordenId);
   const accion = datos.accion;
   const movimiento = ["recibir","retirar","devolver"].includes(accion);
-  if (!movimiento && !["crear","editar","ubicar",...ACCIONES_CIERRE].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
-  if ((movimiento || accion === "ubicar") && usuario.rol !== "bodeguero") {
+  if (!movimiento && !["crear","editar","ubicar","corregir",...ACCIONES_CIERRE].includes(accion)) fallo("invalid-argument", "La operación no es válida.");
+  if ((movimiento || accion === "ubicar" || accion === "corregir") && usuario.rol !== "bodeguero") {
     fallo("permission-denied", "Tu perfil no puede realizar esta operación.");
   }
   if (movimiento && !idValido(datos.movimientoId)) fallo("invalid-argument", "El movimiento no es válido.");
+  if(accion === "corregir")validarCorreccion(datos);
   let evidencias = [];
   let huella;
   if (movimiento) {
@@ -94,6 +96,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     const espejo=configuracion.adaptador?await configuracion.adaptador.leer(tx,orden,datos):null;
     const sincronizar=actual=>configuracion.adaptador?.escribir(tx,espejo,actual);
     if(ACCIONES_CIERRE.includes(accion))return gestionarCierre({tx,db,ordenRef,orden,datos,usuario:{...perfil,uid:usuario.uid},ahora,coleccionMovimientos:movimientos,rolAprobador:taller?'jefe_taller':'planificador'});
+    if(accion === "corregir")return corregirMovimiento({tx,db,ordenRef,orden,datos,usuario:{...perfil,uid:usuario.uid},ahora,movimientos,resumir:resumenServicio,sincronizar});
     if(orden?.cerrada && !movimiento && accion!=="crear")fallo("failed-precondition","La OS está cerrada y no admite modificaciones.");
     if (accion === "ubicar") {
       if (!ordenSnap.exists) fallo("not-found","La OS no existe.");
@@ -125,7 +128,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
         fallo("already-exists", "Esta orden ya existe. Actualiza el listado.");
       }
       if (accion === "editar" && (!ordenSnap.exists || datos.version !== orden.version)) fallo("failed-precondition", "La OS cambió. Recarga sus datos antes de editar.");
-      if (accion === "editar" && orden.items.some(i=>i.recibido>0 || i.retirado>0)) fallo("failed-precondition", "La OS ya tiene movimientos. Sus datos se conservan para mantener la trazabilidad.");
+      if (accion === "editar" && (orden.tieneMovimientos || orden.items.some(i=>i.recibido>0 || i.retirado>0))) fallo("failed-precondition", "La OS ya tiene movimientos. Sus datos se conservan para mantener la trazabilidad.");
       const items=nuevos.map(i=>({...i,recibido:0,retirado:0}));
       sincronizar({...identificacion,items,ubicacion:texto(datos.ubicacion,180)});
       tx.set(ordenRef,{...identificacion,ubicacion:texto(datos.ubicacion,180),empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,items,...resumenServicio(items),
@@ -162,7 +165,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     const lineas=datos.lineas.map(l=>{
       const i=items.find(i=>i.id===l.itemId);
       if (accion === "devolver") {
-        const original=retiroOrigen.lineas.find(x=>x.itemId===l.itemId);
+        const original=lineasVigentes(retiroOrigen).find(x=>x.itemId===l.itemId);
         if (!i || !original || l.cantidad > original.cantidad-(devueltas[l.itemId]||0)) fallo("failed-precondition","La cantidad supera lo pendiente de devolución de este retiro.");
         devueltas[l.itemId]=(devueltas[l.itemId]||0)+l.cantidad;
         const campo=datos.estadoDevolucion==="utilizable"?"devueltoUtilizable":"devueltoDanado";
@@ -175,7 +178,8 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     });
     sincronizar({...orden,items});
     if (retiroRef) tx.update(retiroRef,{cantidadesDevueltas:devueltas});
-    tx.update(ordenRef,{items,...resumenServicio(items),version:orden.version+1,fechaActualizacion:ahora,actualizadoPor:usuario.uid,
+    tx.update(ordenRef,{items,...resumenServicio(items),tieneMovimientos:true,version:orden.version+1,fechaActualizacion:ahora,actualizadoPor:usuario.uid,
+      ...(accion === "devolver" ? {devolucionesAnuladas:false} : {}),
       ...(accion === "devolver" && orden.cierreEstado==="pendiente" ? {cierreEstado:"invalidada",cierreInvalidacion:{solicitudId:orden.cierreSolicitud.id,fecha:ahora,motivo:"Devolución registrada después de solicitar cierre",por:usuario.uid}} : {}),
       ...(accion === "recibir" ? {ultimaRecepcion:datos.fechaRecepcion} : accion === "retirar" ? {ultimoRetiro:ahora,ultimoRetiraNombre:nombre(retira)} : {ultimaDevolucion:ahora})});
     tx.set(movRef,{ordenId:datos.ordenId,movimientoId:datos.movimientoId,empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,

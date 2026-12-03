@@ -140,3 +140,13 @@ Los cierres nuevos de confirmaciones equivalen a cancelar y no autorizan la acci
 
 Validación: 279 pruebas de lógica, regresión de Taller/Servicio con movimientos, cierres, importación y límite de archivos; 40 vistas de modales revisadas a 1440 y 390 px, incluyendo cabeceras, desplazamiento, cierre y restricciones de campos. Ensayos con datos ficticios.
 
+## Correcciones directas de cantidades (2 de diciembre de 2026)
+
+Bodega puede usar **Corregir cantidades** en una recepción, retiro o devolución de una OS abierta de su empresa y sucursal, tanto en Taller como en Servicio. Ingresa la cantidad correcta y un motivo obligatorio; guardar aplica el cambio inmediatamente, sin aprobación. Cero anula la cantidad registrada por error. No modifica responsables, fechas ni evidencias originales.
+
+El historial conserva las cantidades originales y agrega quién corrigió, cuándo, el motivo y los valores anteriores y nuevos. Los saldos utilizan las cantidades vigentes. Las exportaciones incluyen cantidades originales y vigentes; los comprobantes reflejan la corrección. Se impiden saldos negativos, recepciones superiores a lo esperado, retiros inferiores a sus devoluciones y devoluciones superiores al retiro de origen. Los reintentos idénticos no duplican cambios; una versión desactualizada exige actualizar el detalle.
+
+Las OS cerradas no admiten correcciones. Corregir invalida una solicitud de cierre pendiente; las autorizaciones de cierre mantienen sus responsables actuales. Una devolución completamente anulada por error deja de bloquear el cierre únicamente cuando sus cantidades vigentes son cero y se cumplen las demás condiciones. Una devolución real sigue bloqueándolo. Los registros anteriores de Taller conservan su funcionamiento.
+
+Validación: 302 pruebas de lógica y ensayo de navegador de ambos ámbitos, con correcciones de recepción, retiro y devolución, motivo obligatorio, saldo negativo bloqueado, reintento sin duplicados, historial original, permisos e invalidación de solicitudes de cierre. Pruebas con datos aislados, sin movimientos ficticios en producción.
+

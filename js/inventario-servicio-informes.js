@@ -10,7 +10,7 @@ export function filasInventarioServicio(ordenes){
  return [['Cliente','OS','Equipo','Serie','NP','Descripción','Esperados','Recibidos','Retirados históricos','Devueltos utilizables','Devueltos dañados históricos','Disponibles','Ubicación','Estado'],...ordenes.flatMap(o=>o.items.map(i=>[o.cliente,o.os,o.equipo,o.serie,i.np,i.descripcion,i.cantidad,i.recibido,i.retirado,i.devueltoUtilizable||0,i.devueltoDanado||0,i.recibido-i.retirado+(i.devueltoUtilizable||0)+(i.ajusteDisponible||0),o.ubicacion||'',o.cerrada?'Cerrada':o.cierreEstado==='pendiente'?'Cierre pendiente':o.estado]))];
 }
 export function filasMovimientosServicio(orden,movimientos){
- return [['OS','Movimiento','Tipo','Fecha registro','NP','Descripción','Cantidad','Quién recibe / devuelve / retira','Registrado por','Motivo','Estado devolución','Retiro origen','Evidencias'],...movimientos.flatMap(m=>(m.lineas?.length?m.lineas:[{}]).map(i=>[orden.os,m.movimientoId,m.tipo,new Date(m.fechaRegistro).toISOString(),i.np||'',i.descripcion||'',i.cantidad??'',m.devuelveNombre||m.retiraNombre||m.recibidoPorNombre||'',m.registradoPorNombre||'',m.motivo||m.observacion||'',m.estadoDevolucion||'',m.retiroId||'',(m.evidencias||[]).map(e=>e.nombre).join('; ')]))];
+ return [['OS','Movimiento','Tipo','Fecha registro','NP','Descripción','Cantidad','Quién recibe / devuelve / retira','Registrado por','Motivo','Estado devolución','Retiro origen','Evidencias','Cantidad original','Cantidad vigente','Movimiento corregido'],...movimientos.flatMap(m=>((m.lineasVigentes||m.lineas)?.length?(m.lineasVigentes||m.lineas):[{}]).map(i=>[orden.os,m.movimientoId,m.tipo,new Date(m.fechaRegistro).toISOString(),i.np||'',i.descripcion||'',i.cantidad??'',m.devuelveNombre||m.retiraNombre||m.recibidoPorNombre||'',m.registradoPorNombre||'',m.motivo||m.observacion||'',m.estadoDevolucion||'',m.retiroId||'',(m.evidencias||[]).map(e=>e.nombre).join('; '),i.cantidadAnterior??m.lineas?.find(l=>l.itemId===i.itemId)?.cantidad??'',i.cantidadNueva??i.cantidad??'',m.movimientoOrigenId||'']))];
 }
 let promesaPDF;
 export async function cargarPDFServicio(){
@@ -31,10 +31,10 @@ export function crearComprobanteServicio(jsPDF,orden,m){
  pdf.setTextColor(25,45,65);pdf.setFontSize(14);pdf.text('Comprobante de entrega de repuestos',14,38);
  pdf.setFontSize(10);
  let y=47;
- for(const texto of [`OS: ${orden.os}`,`Cliente: ${orden.cliente}`,`Equipo: ${orden.equipo} / Serie: ${orden.serie}`,`Fecha: ${new Date(m.fechaRetiro).toLocaleString('es-CL')}`,`Retira: ${m.retiraNombre}`,`Entrega: ${m.registradoPorNombre}`,`Referencia: ${m.movimientoId}`]){
+ for(const texto of [`OS: ${orden.os}`,`Cliente: ${orden.cliente}`,`Equipo: ${orden.equipo} / Serie: ${orden.serie}`,`Fecha: ${new Date(m.fechaRetiro).toLocaleString('es-CL')}`,`Retira: ${m.retiraNombre}`,`Entrega: ${m.registradoPorNombre}`,`Referencia: ${m.movimientoId}`,...(m.ultimaCorreccion?[`Cantidad corregida el ${new Date(m.ultimaCorreccion.fecha).toLocaleString("es-CL")} por ${m.ultimaCorreccion.porNombre}`,`Motivo: ${m.ultimaCorreccion.motivo}`]:[])]){
   const lines=pdf.splitTextToSize(texto,180);pdf.text(lines,14,y);y+=lines.length*5+2;
  }
- pdf.autoTable({startY:y,head:[['NP','Descripción','Cantidad']],body:m.lineas.map(i=>[i.np,i.descripcion,i.cantidad]),headStyles:{fillColor:[16,47,76]},styles:{fontSize:10},margin:{bottom:30}});
+ pdf.autoTable({startY:y,head:[['NP','Descripción','Cantidad']],body:(m.lineasVigentes||m.lineas).map(i=>[i.np,i.descripcion,i.cantidad]),headStyles:{fillColor:[16,47,76]},styles:{fontSize:10},margin:{bottom:30}});
  y=pdf.lastAutoTable.finalY+10;
  const texto='Respaldo del retiro registrado. No constituye confirmación de consumo ni firma del trabajador.';
  if(y>265){pdf.addPage();y=20;}pdf.setFontSize(9);pdf.text(pdf.splitTextToSize(texto,180),14,y);

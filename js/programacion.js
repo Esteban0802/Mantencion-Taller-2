@@ -1510,7 +1510,7 @@ window.cerrarSesionProgramacion = cerrarSesion;
 function iniciarAvisosCierreProgramacion(){
     if(usuario.rol==='planificador' && moduloActivo(empresa,'inventario')){
       const root=document.createElement('div');root.className='servicio-inventario';document.querySelector('.programacion-header').after(root);
-      import('./inventario-servicio-cierres.js?v=20261201-5').then(m=>m.iniciarBandejaCierres({usuario,empresaId,sucursalId:usuario.sucursalId}).montar(root)).catch(()=>{root.textContent='No se pudieron cargar las solicitudes de cierre. Recarga para reintentar.';});
+      import('./inventario-servicio-cierres.js?v=20261202-4').then(m=>m.iniciarBandejaCierres({usuario,empresaId,sucursalId:usuario.sucursalId}).montar(root)).catch(()=>{root.textContent='No se pudieron cargar las solicitudes de cierre. Recarga para reintentar.';});
     }
 }
 

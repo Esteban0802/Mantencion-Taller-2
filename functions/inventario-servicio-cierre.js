@@ -3,7 +3,7 @@ const texto=v=>typeof v==='string'?v.trim().slice(0,500):'';
 const nombre=u=>u.nombreCompleto||u.nombre||'Usuario';
 const ACCIONES=['solicitarCierre','aprobarCierre','rechazarCierre'];
 function puedeSolicitarCierre(o){
- return Boolean(o?.items?.length && o.items.every(i=>Number.isSafeInteger(i.cantidad)&&i.cantidad>0&&i.recibido===i.cantidad&&i.retirado===i.recibido&&!(i.devueltoUtilizable||0)&&!(i.devueltoDanado||0)) && !o.ultimaDevolucion);
+ return Boolean(o?.items?.length && o.items.every(i=>Number.isSafeInteger(i.cantidad)&&i.cantidad>0&&i.recibido===i.cantidad&&i.retirado===i.recibido&&!(i.devueltoUtilizable||0)&&!(i.devueltoDanado||0)) && (!o.ultimaDevolucion || o.devolucionesAnuladas===true));
 }
 async function gestionarCierre({tx,db,ordenRef,orden,datos,usuario,ahora,coleccionMovimientos="inventarioServicioMovimientos",rolAprobador="planificador"}){
  const solicitar=datos.accion==='solicitarCierre';

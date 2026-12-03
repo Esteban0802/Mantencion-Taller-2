@@ -1,5 +1,5 @@
-import {iniciarBandejaCierres,puedeSolicitarCierreServicio} from "./inventario-servicio-cierres.js?v=20261202-1";
-import {filtrarServicio,resumenInventarioServicio,filasInventarioServicio,filasMovimientosServicio,cargarPDFServicio,crearComprobanteServicio} from "./inventario-servicio-informes.js?v=20261202-1";
+import {iniciarBandejaCierres,puedeSolicitarCierreServicio} from "./inventario-servicio-cierres.js?v=20261202-4";
+import {filtrarServicio,resumenInventarioServicio,filasInventarioServicio,filasMovimientosServicio,cargarPDFServicio,crearComprobanteServicio} from "./inventario-servicio-informes.js?v=20261202-4";
 import {crearCacheServicio,archivosUnicosServicio,huellaArchivoServicio} from "./inventario-servicio-cache.js?v=20261201-1";
 import { app, db, storage } from "./firebase-config.js";
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -9,12 +9,13 @@ import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { escaparHtml as esc, urlSegura } from "./html-seguro.js";
 import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js?v=20261201-1";
 import { validarFirmaArchivo, validarPesoDocumento } from "./file-validation.js?v=20261202-2";
-import { abrirVisorEvidencias } from "./visor-evidencias.js?v=20261202-3";
+import { abrirVisorEvidencias } from "./visor-evidencias.js?v=20261202-4";
 import { cargarExcel } from "./cargar-excel.js";
 import { CAMPOS_SERVICIO_EXCEL, detectarColumnasServicio, detectarFilaServicio, analizarFilasServicio, prepararImportacionServicio } from "./inventario-servicio-excel.js?v=20261129-1";
 
 
 const uuid = () => crypto.randomUUID();
+const lineasVigentes=m=>m.lineasVigentes||m.lineas;
 const fecha = valor => valor ? new Date(typeof valor === "string" && valor.length === 10 ? valor + "T12:00:00" : valor).toLocaleString("es-CL",typeof valor === "string" && valor.length === 10 ? {dateStyle:"medium"} : {dateStyle:"medium",timeStyle:"short"}) : "—";
 const hoy = () => new Intl.DateTimeFormat("en-CA",{timeZone:"America/Santiago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const estadoVisible=o=>o.cerrada?"Cerrada":o.cierreEstado==="pendiente"?"Cierre pendiente":o.estado;
@@ -144,10 +145,10 @@ export function iniciarInventarioServicio({ root, obtenerContexto, area="servici
   async function ejecutarDialogo(dialog,operacion) {
     if(dialog.dataset.ocupado)return;
     dialog.dataset.ocupado="si";dialog.querySelector("[data-error]").textContent="";
-    const controles=[...dialog.querySelectorAll("button,input,select")].map(n=>[n,n.disabled]);controles.forEach(([n])=>n.disabled=true);
+    const controles=[...dialog.querySelectorAll("button,input,select,textarea")].map(n=>[n,n.disabled]);controles.forEach(([n])=>n.disabled=true);
     const cancelar=e=>e.preventDefault();dialog.addEventListener("cancel",cancelar);
     try{await operacion();}catch(error){mostrarError(dialog.querySelector("[data-error]"),error);}
-    finally{controles.forEach(([n,previo])=>n.disabled=dialog.dataset.pendiente && n.matches("input,select") ? true : previo);delete dialog.dataset.ocupado;dialog.removeEventListener("cancel",cancelar);}
+    finally{controles.forEach(([n,previo])=>n.disabled=dialog.dataset.pendiente && n.matches("input,select,textarea") ? true : previo);delete dialog.dataset.ocupado;dialog.removeEventListener("cancel",cancelar);}
   }
   const filaRepuesto = i=>`<tr data-item="${esc(i.id || uuid())}"><td><input data-np aria-label="Número de parte" maxlength="100" required value="${esc(i.np || "")}"></td><td class="descripcion"><input data-descripcion aria-label="Descripción" maxlength="300" required value="${esc(i.descripcion || "")}"></td><td><input data-cantidad aria-label="Cantidad esperada" type="number" min="1" max="1000000" step="1" required value="${esc(i.cantidad || "")}"></td><td>${boton("Quitar","data-quitar",true)}</td></tr>`;
 
@@ -283,10 +284,10 @@ export function iniciarInventarioServicio({ root, obtenerContexto, area="servici
         <div class="servicio-indicadores" aria-label="Resumen de existencias"><div><span>Disponibles</span><strong>${o.disponible || 0}<small> unidades</small></strong></div><div><span>Recibidos / esperados</span><strong>${o.recibido || 0}<small> / ${o.esperado || 0}</small></strong></div><div><span>Retiros históricos</span><strong>${o.retirado || 0}<small> unidades</small></strong></div></div>
         ${o.referenciaExcel?`<details class="servicio-origen"><summary>Origen Excel: ${esc(o.referenciaExcel.archivo)}</summary><p>Hoja ${esc(o.referenciaExcel.hoja)} · Importado por ${esc(o.referenciaExcel.importadoPorNombre)} el ${esc(fecha(o.referenciaExcel.fechaImportacion))}</p><p>Datos históricos de referencia; no sustituyen la confirmación de recepción o retiro con evidencia.</p><div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>Fila</th><th>Recepción</th><th>Ingreso</th><th>Quién recibió</th><th>Retiro</th><th>Quién retiró</th></tr></thead><tbody>${o.referenciaExcel.filas.map(f=>`<tr><td>${f.numero}</td><td>${esc(f.fechaRecepcion || "—")}</td><td>${esc(f.fechaIngreso || "—")}</td><td>${esc(f.recibio || "—")}</td><td>${esc(f.fechaRetiro || "—")}</td><td>${esc(f.retira || "—")}</td></tr>`).join("")}</tbody></table></div></details>`:""}
         <div class="servicio-seccion-titulo"><h4>Detalle de repuestos</h4><span>${o.items.length} ${o.items.length===1?"línea de repuesto":"líneas de repuestos"}</span></div><div class="servicio-scroll servicio-existencias"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>Esperados</th><th>Recibidos</th><th>Retirados</th><th>Devueltos utilizables</th><th>Devueltos dañados</th><th>Ubicación</th><th>Disponibles</th></tr></thead><tbody>${o.items.map(i=>`<tr><td>${esc(i.np)}</td><td>${esc(i.descripcion)}</td><td>${i.cantidad}</td><td>${i.recibido}</td><td>${i.retirado}</td><td>${i.devueltoUtilizable||0}</td><td>${i.devueltoDanado||0}</td><td>${esc(o.ubicacion || "Sin registrar")}</td><td><strong>${i.recibido-i.retirado+(i.devueltoUtilizable||0)}</strong></td></tr>`).join("")}</tbody></table></div>
-        <div class="servicio-operaciones"><span class="servicio-etiqueta">Registrar movimiento</span><div class="servicio-acciones">${!o.cerrada&&puedeCrear()&&!o.recibido?boton("Editar datos y repuestos","data-editar",true):""}${!o.cerrada&&puedeMover()?`${boton("Cambiar ubicación","data-ubicar",true)}${boton("Registrar recepción","data-recibir",true)}${boton("Registrar retiro","data-retirar")}${puedeSolicitarCierreServicio(o)?boton("Solicitar cierre","data-solicitar-cierre",true):""}`:""}</div></div>
+        <div class="servicio-operaciones"><span class="servicio-etiqueta">Registrar movimiento</span><div class="servicio-acciones">${!o.cerrada&&puedeCrear()&&!o.recibido&&!o.tieneMovimientos?boton("Editar datos y repuestos","data-editar",true):""}${!o.cerrada&&puedeMover()?`${boton("Cambiar ubicación","data-ubicar",true)}${boton("Registrar recepción","data-recibir",true)}${boton("Registrar retiro","data-retirar")}${puedeSolicitarCierreServicio(o)?boton("Solicitar cierre","data-solicitar-cierre",true):""}`:""}</div></div>
         <div class="servicio-utilidades">${boton("Actualizar detalle","data-refrescar-detalle",true)}${boton("Exportar movimientos de esta OS","data-exportar-movimientos",true)}</div><p class="servicio-nota-actualizacion">Usa Actualizar detalle para consultar los últimos cambios.</p><div class="servicio-seccion-titulo servicio-historial-titulo"><div><h4>Historial de recepciones, retiros y devoluciones</h4><p>Responsables, cantidades y evidencias de cada movimiento.</p></div></div><div class="servicio-historial" data-historial></div><div class="servicio-acciones">${boton("Cargar movimientos anteriores","data-mas-historial",true)}</div><p class="servicio-error" role="alert" data-error></p>`;
       if(o.cierreEstado){
-        const estado={pendiente:`Cierre pendiente de revisión del ${taller?"Jefe de Taller":"Planificador"}`,aprobado:`OS cerrada por el ${taller?"Jefe de Taller":"Planificador"}`,rechazado:'Solicitud rechazada',invalidada:'Solicitud invalidada por una devolución'}[o.cierreEstado] || o.cierreEstado;
+        const estado={pendiente:`Cierre pendiente de revisión del ${taller?"Jefe de Taller":"Planificador"}`,aprobado:`OS cerrada por el ${taller?"Jefe de Taller":"Planificador"}`,rechazado:'Solicitud rechazada',invalidada:o.cierreInvalidacion?.motivo==='Corrección de cantidades'?'Solicitud invalidada por una corrección':'Solicitud invalidada por una devolución'}[o.cierreEstado] || o.cierreEstado;
         const aviso=document.createElement('section');aviso.className='servicio-origen';aviso.innerHTML=`<strong>${esc(estado)}</strong><p>${esc(o.cierreResolucion?.observacion || o.cierreInvalidacion?.motivo || o.cierreSolicitud?.observacion || '')}</p>${o.cierreResolucion?`<p>${esc(o.cierreResolucion.porNombre)} · ${esc(fecha(o.cierreResolucion.fecha))}</p>`:''}`;body.querySelector('.servicio-identidad').after(aviso);
       }
       d.querySelector('[data-solicitar-cierre]')?.addEventListener('click',()=>{
@@ -301,7 +302,7 @@ export function iniciarInventarioServicio({ root, obtenerContexto, area="servici
         const u=dialogo("Ubicación de repuestos",o.os,`<form><label>Ubicación<input name="ubicacion" maxlength="180" value="${esc(o.ubicacion || "")}" required></label><button type="submit" class="btn-primary-inventario">Guardar ubicación</button></form>`);
         u.querySelector("form").onsubmit=e=>{e.preventDefault();ejecutarDialogo(u,async()=>{await guardar({accion:"ubicar",ordenId:o.id,version:o.version,ubicacion:u.querySelector("input").value});u.close();d.close();await cargar({forzar:true});await detalle(o.id);});};
       });
-      let cursorMov=null,cargando=false,evidencias=[],retiros=new Map();
+      let cursorMov=null,cargando=false,evidencias=[],retiros=new Map(),movimientosHistorial=new Map();
       async function historia(){
         if(cargando || !d.open)return;cargando=true;
         const b=d.querySelector("[data-mas-historial]");b.disabled=true;
@@ -310,13 +311,14 @@ export function iniciarInventarioServicio({ root, obtenerContexto, area="servici
           if(!d.open)return;
           if(!cursorMov&&!snap.size)d.querySelector("[data-historial]").textContent="Aún no se han registrado movimientos.";
           d.querySelector("[data-historial]").insertAdjacentHTML("beforeend",snap.docs.map(doc=>{
-            const m=doc.data(),recepcion=m.tipo==="recepcion",devolucion=m.tipo==="devolucion",cierre=m.tipo.startsWith("cierre_");evidencias.push(...m.evidencias);if(m.tipo==="retiro")retiros.set(m.movimientoId,m);
-            return `<article class="servicio-movimiento servicio-movimiento-${recepcion?"recepcion":devolucion?"devolucion":"retiro"}"><h4>${cierre?({cierre_solicitado:"Cierre solicitado",cierre_aprobado:"Cierre autorizado",cierre_rechazado:"Cierre rechazado"}[m.tipo]||"Cierre"):recepcion?"Recepción":devolucion?"Devolución":"Retiro"} · ${esc(fecha(cierre?m.fechaRegistro:recepcion?m.fechaRecepcion:devolucion?m.fechaDevolucion:m.fechaRetiro))}</h4><p>${cierre?esc(m.observacion):recepcion?"Recibió: "+esc(m.recibidoPorNombre):devolucion?"Devuelve: "+esc(m.devuelveNombre):"Quién retira: "+esc(m.retiraNombre)}</p>${devolucion?`<p>OS: ${esc(o.os)} · Motivo: ${esc(m.motivo)} · Estado: ${m.estadoDevolucion==="utilizable"?"Utilizable":"Dañado"}<br>Recibió devolución: ${esc(m.recibidoPorNombre)}</p>`:""}<p>Registrado por ${esc(m.registradoPorNombre)} · ${esc(fecha(m.fechaRegistro))}</p><p>${m.lineas.map(i=>`${esc(i.np)} — ${esc(i.descripcion)}: <strong>${i.cantidad}</strong>`).join("<br>")}</p><div class="servicio-evidencias" aria-label="${recepcion?"Evidencia de recepción":devolucion?"Evidencia de devolución":"Evidencia de quien retira"}">${m.evidencias.map(e=>`<a href="${esc(urlSegura(e.url))}" ${e.tipo.startsWith("image/")?'data-imagen-servicio':'target="_blank" rel="noopener noreferrer"'}>${esc(e.nombre || "Ver evidencia")}</a>`).join("")}</div>${m.tipo==="retiro"?boton("Comprobante PDF",`data-comprobante="${esc(m.movimientoId)}"`,true):""}${!o.cerrada&&m.tipo==="retiro"&&puedeMover()?boton("Registrar devolución",`data-devolver="${esc(m.movimientoId)}"`,true):""}</article>`;
+            const m=doc.data(),recepcion=m.tipo==="recepcion",devolucion=m.tipo==="devolucion",cierre=m.tipo.startsWith("cierre_"),correccion=m.tipo==="correccion";evidencias.push(...m.evidencias);if(m.tipo==="retiro")retiros.set(m.movimientoId,m);if(["recepcion","retiro","devolucion"].includes(m.tipo))movimientosHistorial.set(m.movimientoId,m);
+            return `<article class="servicio-movimiento servicio-movimiento-${recepcion?"recepcion":devolucion?"devolucion":"retiro"}"><h4>${correccion?"Corrección de cantidades":cierre?({cierre_solicitado:"Cierre solicitado",cierre_aprobado:"Cierre autorizado",cierre_rechazado:"Cierre rechazado"}[m.tipo]||"Cierre"):recepcion?"Recepción":devolucion?"Devolución":"Retiro"} · ${esc(fecha(cierre||correccion?m.fechaRegistro:recepcion?m.fechaRecepcion:devolucion?m.fechaDevolucion:m.fechaRetiro))}</h4><p>${correccion?`Motivo: ${esc(m.motivo)} · Movimiento: ${esc(m.movimientoOrigenId)}`:cierre?esc(m.observacion):recepcion?"Recibió: "+esc(m.recibidoPorNombre):devolucion?"Devuelve: "+esc(m.devuelveNombre):"Quién retira: "+esc(m.retiraNombre)}</p>${devolucion?`<p>OS: ${esc(o.os)} · Motivo: ${esc(m.motivo)} · Estado: ${m.estadoDevolucion==="utilizable"?"Utilizable":"Dañado"}<br>Recibió devolución: ${esc(m.recibidoPorNombre)}</p>`:""}<p>Registrado por ${esc(m.registradoPorNombre)} · ${esc(fecha(m.fechaRegistro))}</p><p>${(correccion?m.lineas:lineasVigentes(m)).map(i=>`${esc(i.np)} — ${esc(i.descripcion)}: <strong>${correccion?`${i.cantidadAnterior} → ${i.cantidadNueva}`:i.cantidad}</strong>`).join("<br>")}${m.ultimaCorreccion?`<br><small>Corregido por ${esc(m.ultimaCorreccion.porNombre)} · ${esc(fecha(m.ultimaCorreccion.fecha))}. Cantidades originales: ${m.lineas.map(i=>`${esc(i.np)}: ${i.cantidad}`).join("; ")}</small>`:""}</p><div class="servicio-evidencias" aria-label="${recepcion?"Evidencia de recepción":devolucion?"Evidencia de devolución":"Evidencia de quien retira"}">${m.evidencias.map(e=>`<a href="${esc(urlSegura(e.url))}" ${e.tipo.startsWith("image/")?'data-imagen-servicio':'target="_blank" rel="noopener noreferrer"'}>${esc(e.nombre || "Ver evidencia")}</a>`).join("")}</div>${m.tipo==="retiro"?boton("Comprobante PDF",`data-comprobante="${esc(m.movimientoId)}"`,true):""}${!o.cerrada&&m.tipo==="retiro"&&puedeMover()?boton("Registrar devolución",`data-devolver="${esc(m.movimientoId)}"`,true):""}${!o.cerrada&&puedeMover()&&["recepcion","retiro","devolucion"].includes(m.tipo)?boton("Corregir cantidades",`data-corregir="${esc(m.movimientoId)}"`,true):""}</article>`;
           }).join(""));
           d.querySelectorAll('[data-comprobante]').forEach(b=>b.onclick=()=>ejecutarDialogo(d,async()=>{
             const m=retiros.get(b.dataset.comprobante),jsPDF=await cargarPDFServicio();crearComprobanteServicio(jsPDF,o,m).save(`Vectaria_Entrega_${o.os.replace(/[^a-z0-9_-]/gi,'_')}_${m.movimientoId}.pdf`);
           }));
           d.querySelectorAll("[data-devolver]").forEach(b=>b.onclick=()=>{d.close();abrirDevolucion(o,retiros.get(b.dataset.devolver));});
+          d.querySelectorAll("[data-corregir]").forEach(b=>b.onclick=()=>{d.close();abrirCorreccion(o,movimientosHistorial.get(b.dataset.corregir));});
           cursorMov=snap.docs.at(-1) || cursorMov;b.hidden=snap.size<20;
           d.querySelectorAll("[data-imagen-servicio]").forEach(a=>a.onclick=e=>{e.preventDefault();abrirVisorEvidencias(evidencias,a.href);});
         }catch(e){mostrarError(d.querySelector("[data-error]"),e);}finally{b.disabled=false;cargando=false;}
@@ -325,12 +327,50 @@ export function iniciarInventarioServicio({ root, obtenerContexto, area="servici
     }catch(error){mostrarError(d.querySelector("[data-error]"),error);}
   }
 
+  function abrirCorreccion(o,movimiento) {
+    if(!puedeMover() || o.cerrada || !movimiento)return;
+    if(pendiente(o.id)){window.OverTrackUI.mostrarMensaje({titulo:"Movimiento pendiente",mensaje:"Confirma primero el movimiento pendiente de esta OS antes de corregir cantidades.",tipo:"advertencia"});return;}
+    const tipo={recepcion:"Recepción",retiro:"Retiro",devolucion:"Devolución"}[movimiento.tipo];
+    const lineas=lineasVigentes(movimiento),correccionId=uuid();let payload=null;
+    const d=dialogo("Corregir cantidades",o.os,`<p><strong>${tipo}</strong> · ${esc(fecha(movimiento.fechaRegistro))}</p><p class="servicio-ayuda">El cambio se aplica al guardar y conserva el historial original. Puedes usar 0 para anular una cantidad registrada por error.</p><form data-form-correccion><div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>Cantidad actual</th><th>Cantidad correcta</th><th>Disponible después</th></tr></thead><tbody>${lineas.map(l=>`<tr data-item="${esc(l.itemId)}"><td>${esc(l.np)}</td><td>${esc(l.descripcion)}</td><td>${l.cantidad}</td><td><input data-cantidad-correccion aria-label="Cantidad correcta ${esc(l.np)}" type="number" min="0" max="1000000" step="1" required value="${l.cantidad}"></td><td data-saldo-correccion></td></tr>`).join("")}</tbody></table></div><label>Motivo de la corrección<textarea name="motivo" maxlength="500" required placeholder="Ej.: se digitó una cantidad incorrecta"></textarea></label><p class="servicio-ayuda" data-preview-correccion role="status"></p><div class="servicio-acciones"><button type="submit" class="btn-primary-inventario">Guardar corrección</button></div></form>`);
+    const filas=[...d.querySelectorAll('tr[data-item]')];
+    const vistaPrevia=()=>{
+      let invalido=false;
+      for(const fila of filas){
+        const l=lineas.find(i=>i.itemId===fila.dataset.item),i=o.items.find(i=>i.id===l.itemId),cantidad=Number(fila.querySelector('input').value);
+        const signo=movimiento.tipo==='retiro'?-1:movimiento.tipo==='devolucion'&&movimiento.estadoDevolucion==='danado'?0:1;
+        const saldo=i.recibido-i.retirado+(i.devueltoUtilizable||0)+(cantidad-l.cantidad)*signo;
+        fila.querySelector('[data-saldo-correccion]').textContent=Number.isSafeInteger(cantidad)&&cantidad>=0?String(saldo):'—';
+        invalido ||= !Number.isSafeInteger(cantidad)||cantidad<0||saldo<0;
+      }
+      d.querySelector('[data-preview-correccion]').textContent=invalido?'Revisa las cantidades: el saldo disponible no puede quedar negativo.':'Revisa las cantidades y el motivo antes de guardar.';
+    };
+    d.querySelectorAll('[data-cantidad-correccion]').forEach(n=>n.oninput=vistaPrevia);vistaPrevia();
+    d.addEventListener('close',()=>cache.limpiar());
+    d.querySelector('form').onsubmit=e=>{e.preventDefault();ejecutarDialogo(d,async()=>{
+      if(!payload){
+        const nuevas=filas.map(f=>({itemId:f.dataset.item,cantidad:Number(f.querySelector('input').value)})).filter(l=>l.cantidad!==lineas.find(i=>i.itemId===l.itemId).cantidad);
+        if(!nuevas.length)throw Error('Modifica al menos una cantidad.');
+        payload={accion:'corregir',ordenId:o.id,movimientoId:movimiento.movimientoId,correccionId,version:o.version,motivo:d.querySelector('[name=motivo]').value.trim(),lineas:nuevas};
+      }
+      d.dataset.pendiente='si';
+      try{await guardar(payload);d.close();await cargar({forzar:true});await detalle(o.id);}
+      catch(error){
+        cache.limpiar();
+        if(['functions/failed-precondition','functions/invalid-argument','functions/permission-denied','functions/not-found','functions/already-exists'].includes(error.code)){
+          payload=null;delete d.dataset.pendiente;d.querySelector('[type=submit]').textContent='Guardar corrección';throw error;
+        }
+        d.querySelector('[type=submit]').textContent='Reintentar corrección';throw Error((error.message||'No se pudo confirmar la corrección')+'. Reintenta para comprobar el resultado sin duplicarlo.');
+      }
+    });};
+  }
+
   function abrirDevolucion(o,retiro) {
     if(!puedeMover())return;
     const previo=pendiente(o.id);
     if(previo && previo.accion!=="devolver"){abrirMovimiento(o,previo.accion);return;}
     if(previo && previo.retiroId!==retiro.movimientoId){window.OverTrackUI.mostrarMensaje({titulo:"Devolución pendiente",mensaje:"Reabre el retiro original de la devolución pendiente para confirmar su resultado.",tipo:"advertencia"});return;}
-    const disponibles=retiro.lineas.map(l=>({...l,max:l.cantidad-(retiro.cantidadesDevueltas?.[l.itemId]||0)}));
+    const disponibles=lineasVigentes(retiro).map(l=>({...l,max:l.cantidad-(retiro.cantidadesDevueltas?.[l.itemId]||0)}));
     const d=dialogo("Registrar devolución",o.os,`<p>Retiro de ${esc(retiro.retiraNombre)} · ${esc(fecha(retiro.fechaRetiro))}</p><form data-form-devolucion><div class="servicio-grid"><label>OS<input value="${esc(o.os)}" readonly></label><label>Quién devuelve<input name="devuelveNombre" maxlength="180" value="${esc(previo?.devuelveNombre || retiro.retiraNombre)}" required></label><label>Fecha de devolución<input name="fechaDevolucion" type="date" max="${hoy()}" value="${esc(previo?.fechaDevolucion || hoy())}" required></label><label>Estado del repuesto<select name="estadoDevolucion"><option value="utilizable">Utilizable: vuelve a disponibilidad</option><option value="danado"${previo?.estadoDevolucion==="danado"?" selected":""}>Dañado: queda separado</option></select></label><label>Motivo<textarea name="motivo" maxlength="500" required>${esc(previo?.motivo || "")}</textarea></label></div><p>Recibe: ${esc(contexto().usuario.nombreCompleto || contexto().usuario.nombre)}. Registra por separado los repuestos utilizables y dañados.</p><div class="servicio-scroll"><table class="servicio-tabla"><thead><tr><th>NP</th><th>Descripción</th><th>Pendiente de devolver</th><th>Cantidad</th></tr></thead><tbody>${disponibles.map(l=>`<tr data-item="${esc(l.itemId)}"><td>${esc(l.np)}</td><td>${esc(l.descripcion)}</td><td>${l.max}</td><td><input data-cantidad-devolucion type="number" min="0" max="${l.max}" step="1" value="${previo?.lineas.find(i=>i.itemId===l.itemId)?.cantidad || 0}"${!l.max?" disabled":""}></td></tr>`).join("")}</tbody></table></div><label>Evidencia de devolución (PDF: máximo 3 MB)<input name="evidencias" type="file" multiple accept="image/*,application/pdf" ${previo?"":"required"}></label><button type="submit" class="btn-primary-inventario">${previo?"Reintentar devolución":"Guardar devolución"}</button></form>`);
     let payload=previo;
     if(previo)d.querySelectorAll("input,select,textarea").forEach(n=>n.disabled=true);

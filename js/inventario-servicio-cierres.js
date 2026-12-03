@@ -3,7 +3,7 @@ import {collection,query,where,onSnapshot} from 'https://www.gstatic.com/firebas
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js';
 import {escaparHtml as esc} from './html-seguro.js';
 
-export function puedeSolicitarCierreServicio(o){return Boolean(!o.cerrada&&o.cierreEstado!=='pendiente'&&!o.ultimaDevolucion&&o.items?.length&&o.items.every(i=>i.cantidad>0&&i.recibido===i.cantidad&&i.retirado===i.recibido&&!(i.devueltoUtilizable||0)&&!(i.devueltoDanado||0)));}
+export function puedeSolicitarCierreServicio(o){return Boolean(!o.cerrada&&o.cierreEstado!=='pendiente'&&(!o.ultimaDevolucion||o.devolucionesAnuladas===true)&&o.items?.length&&o.items.every(i=>i.cantidad>0&&i.recibido===i.cantidad&&i.retirado===i.recibido&&!(i.devueltoUtilizable||0)&&!(i.devueltoDanado||0)));}
 export function crearDialogoCierre(titulo,contenido,area="servicio"){
  const d=document.createElement('dialog');d.className='servicio-dialog servicio-inventario';
  const id='cierre-'+crypto.randomUUID();d.setAttribute('aria-labelledby',id);

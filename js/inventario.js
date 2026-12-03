@@ -41,7 +41,7 @@ async function mostrarAreaInventario(area) {
   }
   if (!esServicio) {
     try {
-      if(!cargandoTallerInventario)cargandoTallerInventario=import("./inventario-servicio.js?v=20261202-3").then(m=>{
+      if(!cargandoTallerInventario)cargandoTallerInventario=import("./inventario-servicio.js?v=20261202-4").then(m=>{
         tallerInventario=m.iniciarInventarioServicio({area:"taller",root:$("inventarioTallerMovimientos"),obtenerContexto:()=>({usuario,empresaId,sucursalId,usuariosRetiro})});
       }).catch(error=>{cargandoTallerInventario=null;throw error;});
       await cargandoTallerInventario;await tallerInventario.cargar();
@@ -49,7 +49,7 @@ async function mostrarAreaInventario(area) {
   }
   if (esServicio) {
     try {
-      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261202-3").then(m => {
+      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261202-4").then(m => {
         servicioInventario = m.iniciarInventarioServicio({ root: $("areaInventarioServicio"), obtenerContexto: () => ({usuario,empresaId,sucursalId,usuariosRetiro}) });
       }).catch(error => { cargandoServicioInventario = null; throw error; });
       await cargandoServicioInventario;
