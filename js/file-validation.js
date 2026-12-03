@@ -1,6 +1,16 @@
 const MARCAS_HEIF = ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"];
 const MARCAS_AVIF = ["avif", "avis"];
 
+export const MAX_DOCUMENTO_BYTES = 3 * 1024 * 1024;
+export function validarPesoDocumento(archivo, tipoEsperado = "") {
+  const tipo=String(tipoEsperado || archivo?.type || "").toLowerCase();
+  const documento=tipo === "application/pdf" || tipo === "application/vnd.ms-excel" ||
+    tipo === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || /\.(pdf|xlsx|xls)$/i.test(archivo?.name || "");
+  if(documento && archivo.size > MAX_DOCUMENTO_BYTES) {
+    throw new Error(`“${archivo.name || "El documento"}” supera el máximo de 3 MB. Reduce su peso o divide el archivo y vuelve a seleccionarlo. No se ha subido.`);
+  }
+}
+
 function iniciaCon(bytes, firma) {
   return firma.every((valor, indice) => bytes[indice] === valor);
 }
@@ -40,6 +50,7 @@ function coincideFirma(bytes, tipo) {
 
 /** Verifica que el contenido binario corresponda al tipo permitido declarado. */
 export async function validarFirmaArchivo(archivo, tipoEsperado = "") {
+  validarPesoDocumento(archivo,tipoEsperado);
   if (!archivo || !Number(archivo.size)) throw new Error("El archivo está vacío o no es válido.");
   const tipo = String(tipoEsperado || archivo.type || "").toLowerCase();
   if (!tipo) throw new Error("No fue posible identificar el tipo real del archivo.");

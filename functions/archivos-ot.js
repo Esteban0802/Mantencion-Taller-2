@@ -31,14 +31,17 @@ async function exigirContextoArchivo({ db, usuario, otId }) {
   return { empresaId: orden.empresaId, orden };
 }
 
-function contenidoArchivo(base64, tipo, permitidos = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif", "application/pdf"]) {
-  if (typeof base64 !== "string" || !base64 || base64.length > Math.ceil(MAX_BYTES / 3) * 4 ||
+function contenidoArchivo(base64, tipo, permitidos = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif", "application/pdf"], {archivoExistente=false} = {}) {
+  const documento=["application/pdf","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"].includes(tipo);
+  const maximo=documento&&!archivoExistente?3*1024*1024:MAX_BYTES;
+  const mensaje=maximo===MAX_BYTES?"El archivo está vacío, no es válido o supera los 20 MB.":"El PDF o Excel supera el máximo de 3 MB o no es válido. Reduce su peso o divide el archivo antes de subirlo.";
+  if (typeof base64 !== "string" || !base64 || base64.length > Math.ceil(maximo / 3) * 4 ||
       base64.length % 4 !== 0 || /[^A-Za-z0-9+/=]/.test(base64)) {
-    rechazar("invalid-argument", "El archivo está vacío, no es válido o supera los 20 MB.");
+    rechazar("invalid-argument", mensaje);
   }
   const bytes = Buffer.from(base64, "base64");
-  if (!bytes.length || bytes.length > MAX_BYTES || bytes.toString("base64") !== base64) {
-    rechazar("invalid-argument", "El archivo no es válido o supera los 20 MB.");
+  if (!bytes.length || bytes.length > maximo || bytes.toString("base64") !== base64) {
+    rechazar("invalid-argument", mensaje);
   }
   const cabecera = bytes.subarray(0, 128);
   const ascii = cabecera.toString("latin1");

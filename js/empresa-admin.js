@@ -2,15 +2,15 @@ import { procesarLibroPlantilla } from "./plantillas-excel.js?v=20261031-3";
 import { escaparHtml, urlSegura } from "./html-seguro.js";
 import { renderIndicadorAlmacenamiento } from "./storage-indicador.js";
 import { conectarDesgloseAlmacenamiento } from "./almacenamiento-sucursales.js?v=20261031-1";
-import { renderConfiguracionSucursal } from "./empresa/configuracion-sucursal.js?v=20261102-1";
-import { uploadBytes, deleteObject } from "./storage-seguro.js";
+import { renderConfiguracionSucursal } from "./empresa/configuracion-sucursal.js?v=20261202-2";
+import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { renderVistaUsuariosEmpresa } from "./empresa/usuarios.js?v=20261104-1";
 import { renderVistaSucursalesEmpresa } from "./empresa/sucursales.js?v=20261028-1";
 import { app, db } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261104-1";
 import { aplicarModulosEnInterfaz, moduloActivo, obtenerModulosEmpresa} from "./modulos.js?v=20261018-2";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "./storage-quota.js";
-import { validarFirmaArchivo } from "./file-validation.js";
+import { validarFirmaArchivo } from "./file-validation.js?v=20261202-2";
 
 import {
   doc,
@@ -1306,6 +1306,7 @@ function agregarVisorSucursales() {
 }
 
 async function procesarExcelPlantilla(archivo) {
+  await validarFirmaArchivo(archivo,/\.xls$/i.test(archivo.name)?"application/vnd.ms-excel":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   if (!window.XLSX) throw new Error("No fue posible cargar el lector de archivos Excel.");
   const workbook = XLSX.read(await archivo.arrayBuffer(), { type: "array" });
   return procesarLibroPlantilla(workbook, obtenerModulosEmpresa(empresaActual), XLSX.utils);

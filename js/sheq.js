@@ -1,11 +1,11 @@
 import { urlSegura } from "./html-seguro.js";
-import { uploadBytes, deleteObject } from "./storage-seguro.js";
+import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { db, storage } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261104-1";
 import { moduloActivo } from "./modulos.js?v=20261018-2";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "./storage-quota.js";
 import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js";
-import { validarFirmaArchivo } from "./file-validation.js";
+import { validarFirmaArchivo } from "./file-validation.js?v=20261202-2";
 import { estadoDocumentoAcreditacion, evaluarEntidadEnContrato, peorEvaluacion } from "./sheq-acreditacion.js?v=20261007-1";
 import { addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { getDownloadURL, ref } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
@@ -611,7 +611,7 @@ function crearFilaDocumento(item = null) {
   const fila = document.createElement("article");
   fila.className = "sheq-documento-fila";
   fila.dataset.documentoId = item?.id || "";
-  fila.innerHTML = `<div class="sheq-documento-fila-numero" aria-hidden="true"></div><label class="sheq-documento-nombre-campo">Documento<input class="documento-nombre" maxlength="120" placeholder="Nombre del documento" required ${item?.requisito || item?.catalogo ? "readonly" : ""} value="${escapar(item?.tipoDocumento || "")}"></label><label class="sheq-fecha-inicio-campo">Fecha de inicio<input class="documento-inicio" type="date" value="${escapar(fechaISO(item?.fechaEmision))}"></label><label class="sheq-fecha-final-campo">Fecha final<input class="documento-final" type="date" value="${escapar(fechaISO(item?.fechaVencimiento))}"></label><label class="sheq-validacion-campo">Validación<select class="documento-validacion"><option value="pendiente" ${(item?.estado || "aprobado") === "pendiente" ? "selected" : ""}>Pendiente</option><option value="aprobado" ${(item?.estado || "aprobado") === "aprobado" ? "selected" : ""}>Aprobado / Apto</option><option value="observado" ${item?.estado === "observado" ? "selected" : ""}>Observado / Apto con restricciones</option><option value="rechazado" ${item?.estado === "rechazado" ? "selected" : ""}>Rechazado / No acreditado</option></select></label><label class="sheq-archivo-campo">Adjuntar documento<span class="sheq-archivo-control"><input class="documento-archivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" ${item?.requisito ? "required" : ""}><span class="sheq-archivo-boton">Seleccionar archivo</span><span class="sheq-archivo-nombre">Ningún archivo seleccionado</span></span><small>${item?.archivoUrl ? "Se conservará el archivo actual si no adjuntas otro." : "PDF, foto móvil o documento Word (máx. 20 MB)."}</small></label>${item?.id ? "" : '<button type="button" class="sheq-quitar-documento" aria-label="Quitar documento">Quitar</button>'}`;
+  fila.innerHTML = `<div class="sheq-documento-fila-numero" aria-hidden="true"></div><label class="sheq-documento-nombre-campo">Documento<input class="documento-nombre" maxlength="120" placeholder="Nombre del documento" required ${item?.requisito || item?.catalogo ? "readonly" : ""} value="${escapar(item?.tipoDocumento || "")}"></label><label class="sheq-fecha-inicio-campo">Fecha de inicio<input class="documento-inicio" type="date" value="${escapar(fechaISO(item?.fechaEmision))}"></label><label class="sheq-fecha-final-campo">Fecha final<input class="documento-final" type="date" value="${escapar(fechaISO(item?.fechaVencimiento))}"></label><label class="sheq-validacion-campo">Validación<select class="documento-validacion"><option value="pendiente" ${(item?.estado || "aprobado") === "pendiente" ? "selected" : ""}>Pendiente</option><option value="aprobado" ${(item?.estado || "aprobado") === "aprobado" ? "selected" : ""}>Aprobado / Apto</option><option value="observado" ${item?.estado === "observado" ? "selected" : ""}>Observado / Apto con restricciones</option><option value="rechazado" ${item?.estado === "rechazado" ? "selected" : ""}>Rechazado / No acreditado</option></select></label><label class="sheq-archivo-campo">Adjuntar documento<span class="sheq-archivo-control"><input class="documento-archivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" ${item?.requisito ? "required" : ""}><span class="sheq-archivo-boton">Seleccionar archivo</span><span class="sheq-archivo-nombre">Ningún archivo seleccionado</span></span><small>${item?.archivoUrl ? "Se conservará el archivo actual si no adjuntas otro." : "PDF: máximo 3 MB. Foto móvil o Word: máximo 20 MB."}</small></label>${item?.id ? "" : '<button type="button" class="sheq-quitar-documento" aria-label="Quitar documento">Quitar</button>'}`;
   fila.querySelector(".documento-archivo").addEventListener("change", evento => {
     const nombre = evento.target.files[0]?.name || "Ningún archivo seleccionado";
     fila.querySelector(".sheq-archivo-nombre").textContent = nombre;
@@ -678,8 +678,8 @@ async function guardarDocumento(e){
       if(archivo){
         const tipoArchivo=tipoDocumentoSheq(archivo);
         if(!TIPOS_DOCUMENTO_SHEQ.has(tipoArchivo))throw new Error(`El formato de “${tipoDocumento}” no está permitido. Usa una foto JPG, PNG, WebP, HEIC, HEIF o AVIF, un PDF o un documento Word.`);
-        if(archivo.size>20*1024*1024)throw new Error(`El archivo de “${tipoDocumento}” supera el máximo de 20 MB.`);
         await validarFirmaArchivo(archivo,tipoArchivo);
+        if(archivo.size>20*1024*1024)throw new Error(`El archivo de “${tipoDocumento}” supera el máximo de 20 MB.`);
         const resultadoOptimizacion=await optimizarFotoParaCarga(archivo);
         const archivoCarga=resultadoOptimizacion.archivo;
         const tipoCarga=tipoDocumentoSheq(archivoCarga);

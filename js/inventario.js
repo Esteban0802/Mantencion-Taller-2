@@ -1,11 +1,11 @@
 import { urlSegura } from "./html-seguro.js";
-import { uploadBytes, deleteObject } from "./storage-seguro.js";
+import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { db, storage } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261104-1";
 import { moduloActivo } from "./modulos.js?v=20261018-2";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "./storage-quota.js";
 import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js";
-import { validarFirmaArchivo } from "./file-validation.js";
+import { validarFirmaArchivo } from "./file-validation.js?v=20261202-2";
 import { cargarExcel } from "./cargar-excel.js";
 import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs,
@@ -41,7 +41,7 @@ async function mostrarAreaInventario(area) {
   }
   if (!esServicio) {
     try {
-      if(!cargandoTallerInventario)cargandoTallerInventario=import("./inventario-servicio.js?v=20261202-1").then(m=>{
+      if(!cargandoTallerInventario)cargandoTallerInventario=import("./inventario-servicio.js?v=20261202-2").then(m=>{
         tallerInventario=m.iniciarInventarioServicio({area:"taller",root:$("inventarioTallerMovimientos"),obtenerContexto:()=>({usuario,empresaId,sucursalId,usuariosRetiro})});
       }).catch(error=>{cargandoTallerInventario=null;throw error;});
       await cargandoTallerInventario;await tallerInventario.cargar();
@@ -49,7 +49,7 @@ async function mostrarAreaInventario(area) {
   }
   if (esServicio) {
     try {
-      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261202-1").then(m => {
+      if (!cargandoServicioInventario) cargandoServicioInventario = import("./inventario-servicio.js?v=20261202-2").then(m => {
         servicioInventario = m.iniciarInventarioServicio({ root: $("areaInventarioServicio"), obtenerContexto: () => ({usuario,empresaId,sucursalId,usuariosRetiro}) });
       }).catch(error => { cargandoServicioInventario = null; throw error; });
       await cargandoServicioInventario;
@@ -472,8 +472,8 @@ async function subirEvidencias(fila, archivosSeleccionados) {
     const tipo = String(archivo.type || "").toLowerCase() || { jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", heic:"image/heic", heif:"image/heif", avif:"image/avif", pdf:"application/pdf" }[extension] || "";
     const valido = tipo === "application/pdf" || ["image/png", "image/jpeg", "image/webp", "image/heic", "image/heif", "image/avif"].includes(tipo);
     if (!valido) throw new Error(`“${archivo.name}” no es una foto compatible ni un PDF.`);
-    if (archivo.size > 20 * 1024 * 1024) throw new Error(`“${archivo.name}” supera el máximo de 20 MB.`);
     await validarFirmaArchivo(archivo, tipo);
+    if (archivo.size > 20 * 1024 * 1024) throw new Error(`“${archivo.name}” supera el máximo de 20 MB.`);
   }
   const archivosPreparados = [];
   for (const archivo of archivos) archivosPreparados.push(await optimizarFotoParaCarga(archivo));
@@ -517,7 +517,7 @@ async function subirEvidencias(fila, archivosSeleccionados) {
 
 async function importarExcel(archivo) {
   if (!sucursalId) return mensaje({ titulo: "Sucursal requerida", texto: "Selecciona una sucursal antes de importar el inventario.", tipo: "advertencia" });
-  if (!/\.xlsx?$/i.test(archivo?.name || "") || archivo.size > 5 * 1024 * 1024) throw new Error("Selecciona un archivo Excel válido de máximo 5 MB.");
+  if (!/\.xlsx?$/i.test(archivo?.name || "") || archivo.size > 3 * 1024 * 1024) throw new Error("Selecciona un archivo Excel válido de máximo 3 MB.");
   const XLSX = await cargarExcel();
   const buffer = await archivo.arrayBuffer();
   const workbook = XLSX.read(buffer, { type: "array" });

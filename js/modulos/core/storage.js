@@ -2,7 +2,7 @@ import { app, auth, db } from "../../firebase-config.js";
 import { getOT } from "../contexto.js";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "../../storage-quota.js";
 import { medirAsync } from "./rendimiento.js";
-import { validarFirmaArchivo } from "../../file-validation.js";
+import { validarFirmaArchivo, validarPesoDocumento } from "../../file-validation.js?v=20261202-2";
 import { optimizarFotoParaCarga } from "./imagenes.js";
 import { puedeEliminarArchivoStorage } from "./autoriaEvidencias.js";
 
@@ -205,6 +205,7 @@ async function subirArchivoStorageInterno(file, etapa, itemIndex) {
     if (!TIPOS_EVIDENCIA_OT.has(contentType)) {
         throw new Error("Formato no permitido. Adjunta una foto JPG, PNG, WebP, HEIC, HEIF o AVIF, o un archivo PDF.");
     }
+    validarPesoDocumento(file, contentType);
     if (file.size > 20 * 1024 * 1024) {
         throw new Error("El archivo supera el máximo permitido de 20 MB.");
     }

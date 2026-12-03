@@ -18,7 +18,8 @@ async function prepararPlantilla(plantilla, {bucket,empresaId,sucursalId,plantil
   const XLSX=require("xlsx");
   if (bytes.length>5*1024**2) fallo("El Excel de la plantilla supera el tamaño admitido.");
   const tipo=/\.xls$/i.test(ruta)?"application/vnd.ms-excel":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  require("./archivos-ot").contenidoArchivo(bytes.toString("base64"),tipo,[tipo]);
+  // El límite nuevo afecta cargas; las plantillas ya almacenadas siguen utilizables.
+  require("./archivos-ot").contenidoArchivo(bytes.toString("base64"),tipo,[tipo],{archivoExistente:true});
   let libro;
   try {libro=XLSX.read(bytes,{type:"buffer",dense:true});}
   catch (_) {fallo("No se pudo leer el Excel original de la plantilla.");}

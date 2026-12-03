@@ -170,6 +170,19 @@ test("todos los grupos de archivos de empresa usan la cuota y respetan los roles
   }
 });
 
+test('un PDF o Excel de más de 3 MiB no llega a Storage ni reserva espacio',async()=>{
+ for(const [rol,ruta,contentType,firma] of [
+  ['jefe_taller','inventario/s/pesado.pdf','application/pdf',Buffer.from('%PDF-1.7')],
+  ['admin_sucursal','sucursales/s/plantillas/p/plantilla.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',Buffer.from([80,75,3,4,...Buffer.from('xl/workbook.xml')])]
+ ]){
+  const e=entorno();e.db.documentos.set('sucursales/s',{empresaId:'e',activa:true});
+  const antes=JSON.stringify([...e.db.documentos]);let tocado=false;
+  const bytes=Buffer.alloc(3*1024*1024+1);firma.copy(bytes);
+  await assert.rejects(subirArchivoEmpresa({db:e.db,bucket:{file(){tocado=true;throw Error('No debe llamar a Storage');}},usuario:{uid:'u',activo:true,empresaId:'e',sucursalId:'s',rol},datos:{ruta:'empresas/e/'+ruta,contentType,base64:bytes.toString('base64')}}),e=>e.code==='invalid-argument'&&e.message.includes('3 MB'));
+  assert.equal(tocado,false);assert.equal(JSON.stringify([...e.db.documentos]),antes);
+ }
+});
+
 test("el visor muestra usado, disponible, reservas y avisos sin ocultar exceso de cuota", () => {
   const base = { storageCuotaVersion: 1, maxStorageGB: 1, storageUsadoBytes: .8 * 1024 ** 3, storageReservadoBytes: .1 * 1024 ** 3 };
   const resumen = resumenAlmacenamiento(base);

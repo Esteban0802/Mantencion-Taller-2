@@ -1,13 +1,40 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { File } from "node:buffer";
-import { validarFirmaArchivo } from "../js/file-validation.js";
+import { validarFirmaArchivo, validarPesoDocumento, MAX_DOCUMENTO_BYTES } from "../js/file-validation.js";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 
 const codigoImagenes = (await readFile(new URL("../js/modulos/core/imagenes.js", import.meta.url), "utf8")).replaceAll("export ", "");
 const codigoStorage = await readFile(new URL("../js/modulos/core/storage.js", import.meta.url), "utf8");
 const codigoCarga = codigoStorage.slice(codigoStorage.indexOf("async function subirArchivoStorageInterno("), codigoStorage.indexOf("export async function subirArchivoStorage("));
+
+test('PDF y Excel admiten exactamente 3 MiB y rechazan un byte adicional antes de leer su contenido',async()=>{
+  for(const [nombre,tipo,firma] of [
+    ['evidencia.pdf','application/pdf',Buffer.from('%PDF-1.7')],
+    ['plantilla.xls','application/vnd.ms-excel',Buffer.from([208,207,17,224,161,177,26,225])],
+    ['plantilla.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',Buffer.from([80,75,3,4,...Buffer.from('xl/workbook.xml')])]
+  ]){
+    const bytes=Buffer.alloc(MAX_DOCUMENTO_BYTES);firma.copy(bytes);
+    await validarFirmaArchivo(new File([bytes],nombre,{type:tipo}));
+    let leido=false;
+    await assert.rejects(validarFirmaArchivo({name:nombre,type:tipo,size:MAX_DOCUMENTO_BYTES+1,slice(){leido=true;throw Error('No debe leer');}}),/máximo de 3 MB/);
+    assert.equal(leido,false);
+    assert.throws(()=>validarPesoDocumento({name:nombre,type:'',size:MAX_DOCUMENTO_BYTES+1}),/3 MB/);
+  }
+});
+
+test('el límite documental no reduce el tamaño permitido de fotografías ni Word',()=>{
+  for(const [name,type] of [['foto.jpg','image/jpeg'],['informe.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document']]){
+    assert.doesNotThrow(()=>validarPesoDocumento({name,type,size:4*1024*1024}));
+  }
+});
+
+test('la carga de una OT bloquea un PDF pesado sin reservar cuota ni enviar bytes',async()=>{
+  const {subir,observadas}=cargaConOptimizacion();
+  await assert.rejects(subir(new File(['%PDF-',new Uint8Array(MAX_DOCUMENTO_BYTES)],'pesado.pdf',{type:'application/pdf'}),'personalizada_entrada',0),/3 MB/);
+  assert.equal(observadas.cargas.length,0);assert.equal(observadas.cuotas.length,0);
+});
 
 function cargaConOptimizacion({ compatible = true, bytesSalida = 100 } = {}) {
   const observadas = { dimensiones: [], cuotas: [], cargas: [] };
@@ -32,7 +59,7 @@ function cargaConOptimizacion({ compatible = true, bytesSalida = 100 } = {}) {
     localStorage: { getItem: () => "ot" }, alert() {},
     tipoContenidoArchivo: f => f.type || ({ jpg: "image/jpeg", pdf: "application/pdf" }[f.name.split(".").at(-1)] || ""),
     TIPOS_EVIDENCIA_OT: new Set(["image/jpeg", "image/png", "image/heic", "application/pdf"]),
-    validarFirmaArchivo, optimizarFotoParaCarga,
+    validarFirmaArchivo, validarPesoDocumento, optimizarFotoParaCarga,
     validarContextoCarga: async () => ({}),
     validarCuotaAntesDeSubir: async f => observadas.cuotas.push(f.size),
     subirConReintentos: async datos => { observadas.cargas.push(datos); return { url: "https://evidencia" }; }

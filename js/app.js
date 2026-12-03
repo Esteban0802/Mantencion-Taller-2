@@ -20,22 +20,22 @@ import {
 
 import {
   inicializarModuloIngreso
-} from "./modulos/ingreso.js?v=20261031-1";
+} from "./modulos/ingreso.js?v=20261202-2";
 
 
 import {
   inicializarModuloEvaluacion
-} from "./modulos/evaluacion.js?v=20261027-2";
+} from "./modulos/evaluacion.js?v=20261202-2";
 
 
 import {
   inicializarModuloOverhaul
-} from "./modulos/overhaul.js?v=20261027-2";
+} from "./modulos/overhaul.js?v=20261202-2";
 
 
 import {
   inicializarModuloPruebas
-} from "./modulos/pruebas.js?v=20261027-2";
+} from "./modulos/pruebas.js?v=20261202-2";
 
 
 import {
@@ -76,7 +76,7 @@ import {
 import {
     subirArchivoStorage,
     eliminarArchivoStorage
-} from "./modulos/core/storage.js?v=20261104-1";
+} from "./modulos/core/storage.js?v=20261202-2";
 
 
 import {

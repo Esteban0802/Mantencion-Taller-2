@@ -122,3 +122,12 @@ Los registros previos permanecen en **Registros anteriores de Taller**, con sus 
 Las evidencias de Taller usan rutas separadas de Servicio, con validación de empresa/sucursal, autor, cuota e inmutabilidad. La exportación y eliminación de empresa incluyen ambas colecciones nuevas.
 
 Validación: 274 pruebas de lógica, 207 pruebas de permisos; ensayo de navegador de cinco perfiles, recepción/retiro/cierre por Jefe, copia consultable por OT, presentación móvil y regresión completa de Servicio. Datos de ensayo aislados; no se generaron movimientos de prueba en producción.
+
+## Límites de PDF y Excel (2 de diciembre de 2026)
+
+Las nuevas cargas de PDF y Excel admiten hasta 3 MB por archivo (3 × 1024 × 1024 bytes). Se admite exactamente el límite y se rechaza cualquier tamaño superior antes de enviar el archivo. La validación se aplica en la interfaz y en las funciones de carga del servidor, sin reservar almacenamiento ni guardar bytes cuando se rechaza.
+
+Inventario, checklists y plantillas de sucursal usan el límite de Excel. Las evidencias PDF de Inventario, OT y SHEQ usan el límite de PDF. Los formularios conservan los campos al mostrar el error para poder reemplazar el archivo. Las fotografías conservan sus límites y optimización; Word no cambia. Los archivos ya almacenados, incluidas las plantillas antiguas de hasta 5 MB, siguen disponibles y utilizables.
+
+Validación: 279 pruebas de lógica y ensayo de navegador con rechazo de Excel/PDF pesados, ninguna carga realizada y cantidades conservadas; reemplazar el PDF por uno válido permite continuar el movimiento.
+

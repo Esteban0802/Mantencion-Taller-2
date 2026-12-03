@@ -1,8 +1,8 @@
 import { doc, getDoc, updateDoc, deleteField, collection, getDocs, addDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 import { getStorage, ref, getDownloadURL } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
-import { uploadBytes, deleteObject } from "../storage-seguro.js";
+import { uploadBytes, deleteObject } from "../storage-seguro.js?v=20261202-2";
 import { escaparHtml, urlSegura } from "../html-seguro.js";
-import { validarFirmaArchivo } from "../file-validation.js";
+import { validarFirmaArchivo } from "../file-validation.js?v=20261202-2";
 import { identidadDeSucursal } from "../configuracion-alcance.js";
 
 export async function renderConfiguracionSucursal({ db, usuario, empresa, procesarExcel }) {
@@ -66,7 +66,7 @@ export async function renderConfiguracionSucursal({ db, usuario, empresa, proces
           <h3>Crear plantilla</h3>
           <label><span>Equipo o gama</span><input id="sucursalPlantillaGama" maxlength="100" placeholder="Ej.: Bombas centrífugas" required ${disabled}></label>
           <label><span>Nombre de la plantilla</span><input id="sucursalPlantillaNombre" maxlength="140" placeholder="Ej.: Mantenimiento integral de bombas" required ${disabled}></label>
-          <label><span>Archivo de checklist</span><div class="plantilla-upload-zone"><strong>Archivo Excel con las etapas de esta gama</strong><span>Cada hoja define una etapa con su propio nombre. El flujo seguirá el orden de las hojas del Excel.</span><input id="sucursalPlantillaArchivo" type="file" accept=".xlsx,.xls" required ${disabled}></div></label>
+          <label><span>Archivo de checklist</span><div class="plantilla-upload-zone"><strong>Archivo Excel con las etapas de esta gama (máximo 3 MB)</strong><span>Cada hoja define una etapa con su propio nombre. El flujo seguirá el orden de las hojas del Excel.</span><input id="sucursalPlantillaArchivo" type="file" accept=".xlsx,.xls" required ${disabled}></div></label>
           <button class="btn-primary" type="submit" ${disabled}>Guardar plantilla</button>
         </form>
         <section class="config-panel plantillas-listado"><div class="plantillas-listado-header"><h3>Plantillas configuradas</h3><input id="buscarPlantillaSucursal" type="search" placeholder="Buscar por equipo o gama..." aria-label="Buscar plantillas de sucursal"></div>
@@ -177,7 +177,7 @@ export async function renderConfiguracionSucursal({ db, usuario, empresa, proces
     try {
       const gama = $("sucursalPlantillaGama").value.trim(), nombre = $("sucursalPlantillaNombre").value.trim();
       const archivo = $("sucursalPlantillaArchivo").files?.[0];
-      if (!gama || !nombre || !archivo || archivo.size > 5 * 1024 ** 2 || !/\.xlsx?$/i.test(archivo.name)) throw Error("Completa los campos y selecciona un Excel de hasta 5 MB.");
+      if (!gama || !nombre || !archivo || archivo.size > 3 * 1024 ** 2 || !/\.xlsx?$/i.test(archivo.name)) throw Error("Completa los campos y selecciona un Excel de hasta 3 MB.");
       if (plantillas.some(p => p.activa !== false && p.gamaNormalizada === norm(gama))) throw Error("Ya existe una plantilla propia para esta gama.");
       const tipo = /\.xls$/i.test(archivo.name) ? "application/vnd.ms-excel" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       await validarFirmaArchivo(archivo, tipo);

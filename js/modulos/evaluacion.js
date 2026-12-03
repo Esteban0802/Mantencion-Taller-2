@@ -188,8 +188,8 @@ export function inicializarModuloEvaluacion(servicios) {
       return;
     }
 
-    if (!/\.xlsx?$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
-      alert("Selecciona un archivo Excel válido de máximo 5 MB.");
+    if (!/\.xlsx?$/i.test(file.name) || file.size > 3 * 1024 * 1024) {
+      alert("Selecciona un archivo Excel válido de máximo 3 MB.");
       inputExcel.value = "";
       return;
     }

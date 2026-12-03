@@ -5,6 +5,20 @@ import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 const { subirArchivoOT, eliminarArchivoOT, contenidoArchivo, MAX_BYTES } = createRequire(import.meta.url)("../functions/archivos-ot.js");
 
+test('el servidor aplica 3 MiB a PDF, XLS y XLSX incluso si el cliente omite la validación',()=>{
+ for(const [tipo,firma] of [
+  ['application/pdf',Buffer.from('%PDF-1.7')],
+  ['application/vnd.ms-excel',Buffer.from([208,207,17,224,161,177,26,225])],
+  ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',Buffer.from([80,75,3,4,...Buffer.from('xl/workbook.xml')])]
+ ]){
+  const bytes=Buffer.alloc(3*1024*1024);firma.copy(bytes);
+  assert.equal(contenidoArchivo(bytes.toString('base64'),tipo,[tipo]).length,bytes.length);
+  const mayor=Buffer.concat([bytes,Buffer.from([0])]);
+  assert.throws(()=>contenidoArchivo(mayor.toString('base64'),tipo,[tipo]),e=>e.code==='invalid-argument'&&e.message.includes('3 MB'));
+  assert.equal(contenidoArchivo(mayor.toString('base64'),tipo,[tipo],{archivoExistente:true}).length,mayor.length);
+ }
+});
+
 function entorno() {
   const empresa = { storageCuotaVersion: 1, storageUsadoBytes: 0, storageReservadoBytes: 0, activa: true, suscripcion: { estado: "activa" } };
   const ot = { empresaId: "e", sucursalId: "s", cerrada: false, estado: "INGRESO" };
