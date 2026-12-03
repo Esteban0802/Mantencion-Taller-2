@@ -131,3 +131,12 @@ Inventario, checklists y plantillas de sucursal usan el límite de Excel. Las ev
 
 Validación: 279 pruebas de lógica y ensayo de navegador con rechazo de Excel/PDF pesados, ninguna carga realizada y cantidades conservadas; reemplazar el PDF por uno válido permite continuar el movimiento.
 
+
+## Estética compartida de modales (2 de diciembre de 2026)
+
+La cabecera azul oscuro, borde celeste, fondo claro, controles y cierre de Inventario se reutilizan en las ventanas de Programación, SHEQ, OT, administración, asistentes y confirmaciones mediante css/modales-vectaria.css. Las diez páginas principales cargan esta hoja después de sus estilos propios. Los tamaños y estructuras especiales de tablas, Carta Gantt e Inventario se conservan o se adaptan a la pantalla.
+
+Los cierres nuevos de confirmaciones equivalen a cancelar y no autorizan la acción. Se conservan estados disabled, readonly, validaciones y acciones de riesgo. Los visores de evidencias mantienen navegación por teclado y presentan la imagen completa. La mejora no agrega consultas a Firebase ni cambia sus reglas o permisos.
+
+Validación: 279 pruebas de lógica, regresión de Taller/Servicio con movimientos, cierres, importación y límite de archivos; 40 vistas de modales revisadas a 1440 y 390 px, incluyendo cabeceras, desplazamiento, cierre y restricciones de campos. Ensayos con datos ficticios.
+

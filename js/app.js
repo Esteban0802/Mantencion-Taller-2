@@ -1,7 +1,7 @@
 import { urlSegura } from "./html-seguro.js";
 import { esFlujoLibre } from "./flujo-libre-modelo.js";
 import { crearFlujoLibre, obtenerPlantillaLibre, actualizarFlujoLibre } from "./flujo-libre-api.js?v=20261031-1";
-import { montarFlujoLibre } from "./flujo-libre-vista.js?v=20261102-1";
+import { montarFlujoLibre } from "./flujo-libre-vista.js?v=20261202-3";
 import { etapasDePlantilla, etapasDeOT, actualizarVisibilidadFlujo } from "./flujo-etapas.js?v=20261031-2";
 import { identidadDeSucursal, combinarPlantillasSucursal } from "./configuracion-alcance.js?v=20261031-3";
 import { protegerPagina, cerrarSesion as cerrarSesionGlobal } from "./session.js?v=20261104-1";

@@ -7,7 +7,7 @@ export function abrirVisorEvidencias(evidencias,urlInicial) {
   if(!imagenes.length)return;
   document.querySelector('[data-visor-evidencias]')?.remove();
   const host=document.createElement('section');host.className='flujo-libre';host.dataset.visorEvidencias='';
-  host.innerHTML='<dialog class="visor-imagen-simple" aria-label="Imagen de evidencia. Escape para cerrar; flechas para cambiar de imagen."><button type="button" class="visor-cerrar-accesible" aria-label="Cerrar imagen">Cerrar</button><img alt="" hidden><p role="status">Cargando imagen…</p></dialog>';
+  host.innerHTML='<dialog class="visor-imagen-simple" aria-label="Imagen de evidencia. Escape para cerrar; flechas para cambiar de imagen."><header class="vectaria-modal-header"><div><h2>Evidencia fotográfica</h2></div><button type="button" class="vectaria-modal-close" aria-label="Cerrar imagen" title="Cerrar">×</button></header><div class="vectaria-visor-cuerpo"><img alt="" hidden><p role="status">Cargando imagen…</p></div></dialog>';
   document.body.append(host);
   const dialogo=host.querySelector('dialog'),img=host.querySelector('img'),estado=host.querySelector('[role="status"]');
   let indice=Math.max(0,imagenes.findIndex(f=>f.url===urlInicial));
@@ -19,7 +19,7 @@ export function abrirVisorEvidencias(evidencias,urlInicial) {
   img.onload=()=>{img.hidden=false;estado.hidden=true;};
   img.onerror=()=>{img.hidden=true;estado.hidden=false;estado.textContent='No se pudo mostrar la imagen. Pulsa fuera o presiona Escape para cerrar.';};
   host.querySelector('button').onclick=cerrar;
-  dialogo.onclick=event=>{if(event.target!==img)cerrar();};
+  dialogo.onclick=event=>{if(event.target===dialogo || event.target===dialogo.querySelector(".vectaria-visor-cuerpo"))cerrar();};
   dialogo.addEventListener('cancel',e=>{e.preventDefault();cerrar();});
   dialogo.addEventListener('keydown',e=>{
     const paso=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;

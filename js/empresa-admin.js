@@ -4,7 +4,7 @@ import { renderIndicadorAlmacenamiento } from "./storage-indicador.js";
 import { conectarDesgloseAlmacenamiento } from "./almacenamiento-sucursales.js?v=20261031-1";
 import { renderConfiguracionSucursal } from "./empresa/configuracion-sucursal.js?v=20261202-2";
 import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
-import { renderVistaUsuariosEmpresa } from "./empresa/usuarios.js?v=20261104-1";
+import { renderVistaUsuariosEmpresa } from "./empresa/usuarios.js?v=20261202-3";
 import { renderVistaSucursalesEmpresa } from "./empresa/sucursales.js?v=20261028-1";
 import { app, db } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261104-1";

@@ -49,9 +49,10 @@
         <section class="ot-feedback-dialog ot-feedback-${tipo}"
           role="alertdialog" aria-modal="true"
           aria-labelledby="otFeedbackTitle" aria-describedby="otFeedbackMessage">
-          <div class="ot-feedback-icon" aria-hidden="true">${icono(tipo)}</div>
+          <header class="vectaria-modal-header"><div class="vectaria-modal-titulo">
+            <div class="ot-feedback-icon" aria-hidden="true">${icono(tipo)}</div><h2 id="otFeedbackTitle"></h2>
+          </div><button type="button" class="vectaria-modal-close" aria-label="Cerrar ventana" title="Cerrar">×</button></header>
           <div class="ot-feedback-content">
-            <h2 id="otFeedbackTitle"></h2>
             <div id="otFeedbackMessage" class="ot-feedback-message"></div>
             <div class="ot-feedback-actions">
               ${copiable ? '<button type="button" class="ot-feedback-copy">Copiar mensaje</button>' : ""}
@@ -79,6 +80,7 @@
         if (evento.key === "Escape" || evento.key === "Enter") cerrar();
       }
 
+      fondo.querySelector(".vectaria-modal-close").addEventListener("click", cerrar, { once: true });
       aceptar.addEventListener("click", cerrar, { once: true });
       document.addEventListener("keydown", manejarTecla);
 
@@ -121,9 +123,10 @@
         <section class="ot-feedback-dialog ot-feedback-${tipo}"
           role="dialog" aria-modal="true"
           aria-labelledby="otConfirmTitle" aria-describedby="otConfirmMessage">
-          <div class="ot-feedback-icon" aria-hidden="true">${icono(tipo)}</div>
+          <header class="vectaria-modal-header"><div class="vectaria-modal-titulo">
+            <div class="ot-feedback-icon" aria-hidden="true">${icono(tipo)}</div><h2 id="otConfirmTitle"></h2>
+          </div><button type="button" class="vectaria-modal-close" aria-label="Cerrar ventana" title="Cerrar">×</button></header>
           <div class="ot-feedback-content">
-            <h2 id="otConfirmTitle"></h2>
             <div id="otConfirmMessage" class="ot-feedback-message"></div>
             <div class="ot-feedback-actions">
               <button type="button" class="ot-feedback-secondary"></button>
@@ -152,6 +155,7 @@
         if (evento.key === "Escape") cerrar(false);
       }
 
+      fondo.querySelector(".vectaria-modal-close").addEventListener("click", () => cerrar(false), { once: true });
       cancelar.addEventListener("click", () => cerrar(false), { once: true });
       confirmar.addEventListener("click", () => cerrar(true), { once: true });
       document.addEventListener("keydown", manejarTecla);
@@ -186,9 +190,10 @@
         <section class="ot-feedback-dialog ot-feedback-${tipo}"
           role="dialog" aria-modal="true"
           aria-labelledby="otPromptTitle" aria-describedby="otPromptMessage">
-          <div class="ot-feedback-icon" aria-hidden="true">${icono(tipo)}</div>
+          <header class="vectaria-modal-header"><div class="vectaria-modal-titulo">
+            <div class="ot-feedback-icon" aria-hidden="true">${icono(tipo)}</div><h2 id="otPromptTitle"></h2>
+          </div><button type="button" class="vectaria-modal-close" aria-label="Cerrar ventana" title="Cerrar">×</button></header>
           <div class="ot-feedback-content">
-            <h2 id="otPromptTitle"></h2>
             <div id="otPromptMessage" class="ot-feedback-message"></div>
             <label class="ot-feedback-field">
               <span></span>
@@ -231,6 +236,7 @@
       }
 
       campo.addEventListener("input", actualizarEstado);
+      fondo.querySelector(".vectaria-modal-close").addEventListener("click", () => cerrar(null), { once: true });
       cancelar.addEventListener("click", () => cerrar(null), { once: true });
       confirmar.addEventListener("click", () => cerrar(campo.value.trim()), { once: true });
       document.addEventListener("keydown", manejarTecla);

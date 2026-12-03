@@ -9,7 +9,7 @@ import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { escaparHtml as esc, urlSegura } from "./html-seguro.js";
 import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js?v=20261201-1";
 import { validarFirmaArchivo, validarPesoDocumento } from "./file-validation.js?v=20261202-2";
-import { abrirVisorEvidencias } from "./visor-evidencias.js";
+import { abrirVisorEvidencias } from "./visor-evidencias.js?v=20261202-3";
 import { cargarExcel } from "./cargar-excel.js";
 import { CAMPOS_SERVICIO_EXCEL, detectarColumnasServicio, detectarFilaServicio, analizarFilasServicio, prepararImportacionServicio } from "./inventario-servicio-excel.js?v=20261129-1";
 

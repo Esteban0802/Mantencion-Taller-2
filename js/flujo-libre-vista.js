@@ -2,7 +2,7 @@ import { doc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6
 import { actualizarFlujoLibre } from "./flujo-libre-api.js?v=20261031-1";
 import { crearVistaFlujoLibre } from "./flujo-libre-html.js?v=20261101-4";
 import { cargarEvidencias } from "./flujo-libre-cargas.js";
-import { abrirVisorEvidencias } from './visor-evidencias.js?v=20261101-2';
+import { abrirVisorEvidencias } from './visor-evidencias.js?v=20261202-3';
 import { etapaOperacion } from './flujo-libre-operacion.js';
 import { vistaAccesos, instalarVentanas } from './flujo-libre-ventanas.js?v=20261101-3';
 

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="css/flow-professional.css?v=20261031-1">
   <link rel="stylesheet" href="css/mobile-normalized.css?v=20261018-4">
   <link rel="stylesheet" href="css/flujo-libre.css?v=20261101-4">
+  <link rel="stylesheet" href="css/modales-vectaria.css?v=20261202-3">
 </head>
 <body class="ot-view flow-overtrack">
 
@@ -477,8 +478,10 @@
 
 <!-- 🔥 VISOR DE IMÁGENES PRO -->
 <div id="modalImagen" class="modal-img">
-  <span class="cerrar-img" onclick="cerrarImagen()">×</span>
-  <img class="contenido-img" id="imgExpandida" alt="Evidencia fotográfica ampliada">
+  <section class="visor-legacy-content" role="dialog" aria-modal="true" aria-label="Evidencia fotográfica">
+    <header class="vectaria-modal-header"><h2>Evidencia fotográfica</h2><button type="button" class="cerrar-img vectaria-modal-close" onclick="cerrarImagen()" aria-label="Cerrar imagen" title="Cerrar">×</button></header>
+    <div class="vectaria-visor-cuerpo"><img class="contenido-img" id="imgExpandida" alt="Evidencia fotográfica ampliada"></div>
+  </section>
 </div>
 
 </div>
@@ -511,7 +514,7 @@
         <p>Ingresa los datos base para generar la planificación.</p>
       </div>
 
-      <button class="btn-danger" onclick="cerrarModalGantt()">
+      <button type="button" class="btn-danger vectaria-modal-close" aria-label="Cerrar Carta Gantt" title="Cerrar" onclick="cerrarModalGantt()">
         Cerrar
       </button>
     </div>
@@ -663,11 +666,11 @@
 </div>
 
 
-<script src="js/components/notificaciones.js?v=20261022-3"></script>
+<script src="js/components/notificaciones.js?v=20261202-3"></script>
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/4.2.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/5.0.9/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-<script type="module" src="js/app.js?v=20261202-2"></script>
+<script type="module" src="js/app.js?v=20261202-3"></script>
 </body>
 </html>

@@ -580,9 +580,8 @@ function mostrarResultadoCreacionEmpresa({
   overlay.innerHTML = `
     <div class="resultado-empresa-box">
 
+      <header class="vectaria-modal-header"><div><h2>Empresa creada correctamente</h2></div><button type="button" class="vectaria-modal-close" data-cerrar-resultado aria-label="Cerrar ventana" title="Cerrar">×</button></header>
       <div class="resultado-icono">✓</div>
-
-      <h2>Empresa creada correctamente</h2>
 
       <p class="resultado-subtitulo">
         La empresa y su Administrador fueron creados exitosamente.
@@ -676,6 +675,7 @@ function mostrarResultadoCreacionEmpresa({
       }
     });
 
+  overlay.querySelector("[data-cerrar-resultado]").addEventListener("click",()=>overlay.remove());
   overlay
     .querySelector("#btnCerrarResultadoEmpresa")
     .addEventListener("click", () => {

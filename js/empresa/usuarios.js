@@ -176,8 +176,8 @@ function mostrarCredencialesTemporales(correo, passwordTemporal) {
   overlay.setAttribute("aria-labelledby", "tituloCredencialesTemporales");
   overlay.innerHTML = `
     <div class="credenciales-modal">
-      <h2 id="tituloCredencialesTemporales">Usuario creado correctamente</h2>
-      <p>Entrega estas credenciales iniciales al nuevo usuario.</p>
+      <header class="vectaria-modal-header"><div><h2 id="tituloCredencialesTemporales">Usuario creado correctamente</h2>
+      <p>Entrega estas credenciales iniciales al nuevo usuario.</p></div><button type="button" class="vectaria-modal-close" data-cerrar-credenciales aria-label="Cerrar ventana" title="Cerrar">×</button></header>
 
       <div class="credencial-grupo">
         <label for="credencialCorreo">Correo</label>
@@ -238,6 +238,7 @@ function mostrarCredencialesTemporales(correo, passwordTemporal) {
 
   const cerrar = () => overlay.remove();
   overlay.querySelector(".credencial-cerrar").onclick = cerrar;
+  overlay.querySelector("[data-cerrar-credenciales]").onclick = cerrar;
   overlay.addEventListener("click", event => {
     if (event.target === overlay) cerrar();
   });
@@ -518,8 +519,8 @@ window.abrirAsignacionSucursal = function (uid) {
   overlay.setAttribute("aria-modal", "true");
   overlay.innerHTML = `
     <div class="asignacion-modal">
-      <h2>${usuario.sucursalId ? "Cambiar sucursal" : "Asignar sucursal"}</h2>
-      <p>${escaparHtml(usuario.nombreCompleto || usuario.nombre || usuario.correo)}</p>
+      <header class="vectaria-modal-header"><div><h2>${usuario.sucursalId ? "Cambiar sucursal" : "Asignar sucursal"}</h2>
+      <p>${escaparHtml(usuario.nombreCompleto || usuario.nombre || usuario.correo)}</p></div><button type="button" class="vectaria-modal-close" data-cerrar-asignacion aria-label="Cerrar ventana" title="Cerrar">×</button></header>
       <label for="sucursalUsuarioSeleccionada">Sucursal</label>
       <select id="sucursalUsuarioSeleccionada">
         <option value="">Sin sucursal asignada</option>
@@ -545,6 +546,7 @@ window.abrirAsignacionSucursal = function (uid) {
 
   const cerrar = () => overlay.remove();
   overlay.querySelector(".asignacion-cancelar").addEventListener("click", cerrar);
+  overlay.querySelector("[data-cerrar-asignacion]").addEventListener("click", cerrar);
   overlay.addEventListener("click", event => {
     if (event.target === overlay) cerrar();
   });

@@ -12,7 +12,7 @@ test("todas las pantallas principales cargan el indicador global", async () => {
 
   for (const pagina of paginas) {
     const html = await leer(pagina);
-    assert.match(html, /js\/components\/notificaciones\.js\?v=20261022-3/, pagina);
+    assert.match(html, /js\/components\/notificaciones\.js\?v=20261202-3/, pagina);
   }
 });
 
