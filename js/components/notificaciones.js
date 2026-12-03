@@ -262,7 +262,7 @@
     fondo.setAttribute("aria-hidden", "true");
     fondo.innerHTML = `
       <div class="ot-loading-card">
-        <div class="ot-loading-spinner" aria-hidden="true"></div>
+        <img class="ot-loading-spinner" src="img/vectaria-symbol.svg" width="44" height="44" alt="" aria-hidden="true" decoding="async">
         <div class="ot-loading-copy">
           <strong>Procesando</strong>
           <span>Espera un momento…</span>
