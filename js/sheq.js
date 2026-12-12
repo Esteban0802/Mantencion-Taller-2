@@ -1,3 +1,6 @@
+import { agruparAlertasSheq } from "./sheq-resumen.js?v=20261212-1";
+import { revisionDocumentoSheq, vigenciaDocumentoSheq } from "./sheq-documentos-consulta.js?v=20261211-1";
+import { validarDocumentoSheq } from "./sheq-documentos-validacion.js?v=20261211-1";
 import { iniciarAvisosSheq } from "./sheq-avisos.js?v=20261211-1";
 import { urlSegura } from "./html-seguro.js";
 import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
@@ -73,6 +76,8 @@ function versionDocumento(item, motivo) {
     fechaVencimiento: fechaISO(item.fechaVencimiento),
     estado: item.estado || "aprobado",
     validacionExplicita: item.validacionExplicita === true,
+    sinVencimiento: item.sinVencimiento === true,
+    vigenciaExplicita: item.vigenciaExplicita === true,
     observaciones: item.observaciones || "",
     archivoUrl: item.archivoUrl || "",
     archivoRuta: item.archivoRuta || "",
@@ -254,7 +259,9 @@ function actualizarEntidadesDocumento() {
   select.innerHTML = `<option value="">Seleccionar trabajador o vehículo</option><optgroup label="Trabajadores">${personas}</optgroup><optgroup label="Vehículos">${unidades}</optgroup>`;
 }
 
+let filtroAlertasResumen = "todos", mostrarTodasAlertas = false;
 function renderPanel() {
+  $("kpiPendientesRevision").textContent = documentos.filter(d => revisionDocumentoSheq(d).key === "pendiente").length;
   const personalEstados = usuarios.map(u => estadoEntidad("persona", u.id));
   const vehiculosEstados = vehiculos.map(v => estadoEntidad("vehiculo", v.id));
   const contratosActivos = contratos.filter(contratoActivo);
@@ -271,25 +278,38 @@ function renderPanel() {
   $("kpiPersonalPendiente").textContent = personalEstados.filter(e => e.key !== "vigente").length;
   $("kpiVencidos").textContent = vencidos.length; $("kpiPorVencer").textContent = proximos.length;
   $("kpiVehiculos").textContent = vehiculosEstados.filter(e => e.key === "vigente").length; $("kpiObservaciones").textContent = observaciones.length + alertasContratos.length;
-  const faltantesFaena = alertasMatriz();
-  const alertasDocumentales = [...vencidos, ...proximos].map(item => ({ tipo: "documento", ...item }));
-  const prioridad = { faltante:6, vencido:6, critico:5, proximo:4, aviso:3 };
-  const alertas = [...alertasContratos, ...alertasDocumentales, ...faltantesFaena.map(item => ({ tipo: "matriz", ...item }))].sort((a,b) => (prioridad[b.estado?.key || b.detalle?.key] || 0) - (prioridad[a.estado?.key || a.detalle?.key] || 0)).slice(0, 12);
-  $("resumenAlertas").textContent = `${faltantesFaena.length + vencidos.length + proximos.length + alertasContratos.length} alerta(s)`;
-  $("listaAlertas").innerHTML = alertas.length ? alertas.map(item => {
-    if (item.tipo === "matriz") {
-      const grave = ["faltante", "vencido"].includes(item.detalle.key);
-      const destino = item.detalle.documento ? `data-alerta-documento="${escapar(item.detalle.documento.id)}"` : `data-alerta-faltante="${escapar(item.entidad.id)}" data-alerta-contrato="${escapar(item.contrato.id)}" data-alerta-requisito="${escapar(item.detalle.requisito)}"`;
-      return `<button type="button" class="sheq-alert sheq-alert-link ${grave ? "sheq-alarm-missing" : "proximo"}" ${destino} title="${item.detalle.documento ? "Abrir documento" : "Cargar documento faltante"}"><i></i><span><strong>${escapar(item.detalle.requisito)}</strong><small>${escapar(nombreUsuario(item.entidad))} · ${escapar(ubicacionContrato(item.contrato))} · ${escapar(item.detalle.texto)}</small></span><time>${item.detalle.documento ? escapar(fechaVisible(item.detalle.documento.fechaVencimiento)) : "Faltante"}</time></button>`;
-    }
-    if (item.tipo === "contrato") return `<button type="button" class="sheq-alert sheq-alert-link ${item.estado.key === "vencido" ? "" : item.estado.key}" data-alerta-contrato-editar="${escapar(item.contrato.id)}" title="Abrir contrato"><i></i><span><strong>Vencimiento de contrato</strong><small>${escapar(item.contrato.cliente)} · ${escapar(ubicacionContrato(item.contrato))} · ${escapar(item.estado.texto)}</small></span><time>${escapar(fechaVisible(item.contrato.fechaTermino))}</time></button>`;
-    return `<button type="button" class="sheq-alert sheq-alert-link ${item.estado.key === "vencido" ? "" : item.estado.key === "aviso" ? "aviso" : "proximo"}" data-alerta-documento="${escapar(item.doc.id)}" title="Abrir documento"><i></i><span><strong>${escapar(item.doc.tipoDocumento)}</strong><small>${escapar(nombreEntidad(item.doc.entidadTipo,item.doc.entidadId))} · ${escapar(item.estado.texto)}</small></span><time>${escapar(fechaVisible(item.doc.fechaVencimiento))}</time></button>`;
-  }).join("") : '<div class="sheq-empty">No existen vencimientos ni requisitos faltantes.</div>';
-  const evaluados = personalEvaluadoEstados.length + vehiculosEvaluadosEstados.length;
-  const habilitados = [...personalEvaluadoEstados, ...vehiculosEvaluadosEstados].filter(e => e.key === "vigente").length;
+  renderAlertasAgrupadas();
+  const estadosEvaluados = [...personalEvaluadoEstados, ...vehiculosEvaluadosEstados];
+  const evaluados = estadosEvaluados.length;
+  const habilitados = estadosEvaluados.filter(e => e.key === "vigente").length;
   const porcentaje = evaluados ? Math.round(habilitados * 100 / evaluados) : 0;
-  $("porcentajeCumplimiento").textContent = `${porcentaje}%`; $("barraCumplimiento").style.width = `${porcentaje}%`;
+  $("porcentajeCumplimiento").textContent = evaluados ? `${porcentaje}%` : "—";
+  $("anilloCumplimiento").style.setProperty("--avance",`${porcentaje}%`);
+  $("contextoCumplimiento").textContent = evaluados ? `${habilitados} de ${evaluados} personas y vehículos conformes` : "Sin personal ni vehículos evaluados";
+  $("estadosCumplimiento").innerHTML = [["vigente","Conformes"],["proximo","Con observaciones"],["vencido","No acreditados"],["pendiente","Sin requisitos"]].map(([key,texto])=>`<div class="sheq-resumen-estado ${key}"><strong>${estadosEvaluados.filter(e=>e.key===key).length}</strong><span>${texto}</span></div>`).join("");
   $("resumenCumplimiento").innerHTML = `<div><span>Personal evaluado</span><strong>${personalAsignado.length}</strong></div><div><span>Personal sin asignación</span><strong>${usuarios.length - personalAsignado.length}</strong></div><div><span>Vehículos evaluados</span><strong>${vehiculosAsignados.length}</strong></div><div><span>Vehículos sin asignación</span><strong>${vehiculos.length - vehiculosAsignados.length}</strong></div><div><span>Contratos activos</span><strong>${contratosActivos.length}</strong></div><div><span>Documentos registrados</span><strong>${documentos.length}</strong></div>`;
+
+}
+
+function renderAlertasAgrupadas() {
+  const documentales = documentos.map(d=>({id:d.id,tipoEntidad:d.entidadTipo,entidadId:d.entidadId,nombre:nombreEntidad(d.entidadTipo,d.entidadId),requisito:d.tipoDocumento,estado:estadoDocumento(d).key,texto:estadoDocumento(d).texto,documentoId:d.id})).filter(a=>a.estado!=="vigente");
+  const contractuales = contratos.map(c=>({c,e:alertaVencimientoContrato(c)})).filter(a=>a.e).map(({c,e})=>({id:c.id,tipoEntidad:"contrato",entidadId:c.id,nombre:`${c.cliente} · ${ubicacionContrato(c)}`,requisito:"Vencimiento de contrato",estado:e.key,texto:e.texto,contratoId:c.id}));
+  const matriz = filasMatrizCumplimiento().filter(f=>contratoActivo(f.contrato)).flatMap(f=>f.evaluacion.detalles.filter(d=>d.key!=="vigente").map(d=>({tipoEntidad:f.tipo,entidadId:f.entidad.id,nombre:nombreEntidad(f.tipo,f.entidad.id),requisito:d.requisito,estado:d.key,texto:d.texto,documentoId:d.documento?.id,contratoId:f.contrato.id,faena:ubicacionContrato(f.contrato)})));
+  const grupos = agruparAlertasSheq({documentos:documentales,contratos:contractuales,evaluaciones:matriz});
+  $("resumenAlertas").textContent = `${grupos.reduce((n,g)=>n+g.alertas.length,0)} pendientes`;
+  const abiertos = new Set([...$("listaAlertas").querySelectorAll('details[open]')].map(n=>n.dataset.grupo));
+  const filtrados = grupos.map(g=>({...g,alertas:g.alertas.filter(a=>filtroAlertasResumen==="todos"||(filtroAlertasResumen==="vencidos"?["faltante","vencido"].includes(a.estado):!["faltante","vencido"].includes(a.estado)))})).filter(g=>g.alertas.length);
+  const visibles=mostrarTodasAlertas?filtrados:filtrados.slice(0,4);
+  $("listaAlertas").innerHTML=visibles.length?visibles.map((g,index)=>{
+    const criticos=g.alertas.filter(a=>["faltante","vencido"].includes(a.estado)).length;
+    return `<details class="sheq-alerta-grupo" data-grupo="${escapar(g.clave)}" ${abiertos.has(g.clave)||(!abiertos.size&&index===0)?"open":""}><summary><span class="sheq-entidad-icono" aria-hidden="true">${g.tipo==="persona"?"P":g.tipo==="vehiculo"?"V":"C"}</span><span class="sheq-grupo-nombre"><strong>${escapar(g.nombre)}</strong><small>${g.tipo==="persona"?"Trabajador":g.tipo==="vehiculo"?"Vehículo":"Contrato"} · ${g.alertas.length} pendiente(s)</small></span><span class="sheq-grupo-cantidad ${criticos?"grave":"aviso"}">${criticos?`${criticos} crítico(s)`:`${g.alertas.length} por revisar`}</span><span class="sheq-grupo-flecha" aria-hidden="true">⌄</span></summary><div class="sheq-grupo-detalle">${g.alertas.map(a=>{
+      const destino=a.documentoId?`data-alerta-documento="${escapar(a.documentoId)}"`:g.tipo==="contrato"?`data-alerta-contrato-editar="${escapar(a.contratoId)}"`:a.tipoEntidad==="persona"?`data-alerta-faltante="${escapar(a.entidadId)}" data-alerta-contrato="${escapar(a.contratoId)}" data-alerta-requisito="${escapar(a.requisito)}"`:`data-alerta-faltante-vehiculo="${escapar(a.entidadId)}" data-alerta-contrato="${escapar(a.contratoId)}" data-alerta-requisito="${escapar(a.requisito)}"`;
+      return `<button type="button" class="sheq-alert-link sheq-alerta-detalle" ${destino}><span><strong>${escapar(a.requisito)}</strong>${a.faena?`<small>${escapar(a.faena)}</small>`:""}</span><span class="sheq-status ${a.estado}">${escapar(a.texto)}</span></button>`;
+    }).join("")}</div></details>`;
+  }).join(""):'<div class="sheq-empty">No hay pendientes en esta categoría.</div>';
+  $("btnTodasAlertasSheq").hidden=filtrados.length<=4;
+  $("btnTodasAlertasSheq").textContent=mostrarTodasAlertas?"Mostrar menos entidades":`Ver todas las entidades (${filtrados.length})`;
+  document.querySelectorAll('[data-filtro-alertas]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filtroAlertas===filtroAlertasResumen)));
 }
 
 function renderPersonal() {
@@ -312,14 +332,33 @@ function renderContratos() {
     const obs = evaluaciones.filter(e => e.key === "proximo").length;
     const no = evaluaciones.filter(e => e.key === "vencido").length;
     const finalizado = (diasHasta(c.fechaTermino) ?? 1) < 0;
-    return `<article class="sheq-contract"><header><div><h4>${escapar(c.cliente)} · ${escapar(ubicacionContrato(c))}</h4></div><span class="sheq-status ${finalizado ? "vencido" : "vigente"}">${finalizado ? "Finalizado" : "Activo"}</span></header><div class="sheq-contract-dates"><span>Inicio: ${escapar(fechaVisible(c.fechaInicio))}</span><span>Término: ${escapar(fechaVisible(c.fechaTermino))}</span></div><div class="sheq-requirements"><div><strong>Personal</strong><small>${rp.length} requisito(s) · ${(c.personalIds || []).length} asignado(s)</small></div><div><strong>Vehículos</strong><small>${rv.length} requisito(s) · ${(c.vehiculoIds || []).length} asignado(s)</small></div></div><div class="sheq-contract-compliance"><div><strong>${ok}</strong><small>Acreditados</small></div><div><strong>${obs}</strong><small>Con observaciones</small></div><div><strong>${no}</strong><small>No acreditados</small></div></div><div class="sheq-contract-actions"><button class="sheq-action" data-matriz-contrato="${escapar(c.id)}">Ver matriz</button>${puedeEditar ? `<button class="sheq-action" data-asignar-contrato="${escapar(c.id)}">Asignar</button><button class="sheq-action" data-editar-contrato="${escapar(c.id)}">Editar</button><button class="sheq-action danger" data-eliminar-contrato="${escapar(c.id)}">Eliminar</button>` : ""}</div></article>`;
+    const porcentaje = evaluaciones.length ? Math.round(ok * 100 / evaluaciones.length) : 0;
+    const plazo = diasHasta(c.fechaTermino);
+    const plazoTexto = plazo === null ? "Término no registrado" : finalizado ? `Finalizó hace ${Math.abs(plazo)} día(s)` : plazo === 0 ? "Finaliza hoy" : `Finaliza en ${plazo} día(s)`;
+    return `<article class="sheq-contract sheq-contract-vectaria"><header><span class="sheq-contrato-icono" aria-hidden="true"><svg><use href="img/icons-overtrack.svg#building-cog"></use></svg></span><div class="sheq-contrato-identidad"><small>CONTRATO / FAENA</small><h4>${escapar(c.cliente || "Cliente sin nombre")}</h4><p>${escapar(ubicacionContrato(c))}</p></div><span class="sheq-status ${finalizado ? "vencido" : "vigente"}">${finalizado ? "Finalizado" : "Activo"}</span></header><div class="sheq-contrato-cuerpo"><div class="sheq-contrato-fechas"><div><span>Fecha de inicio</span><strong>${escapar(c.fechaInicio ? fechaVisible(c.fechaInicio) : "Sin fecha")}</strong></div><div><span>Fecha de término</span><strong>${escapar(c.fechaTermino ? fechaVisible(c.fechaTermino) : "Sin fecha")}</strong></div></div><p class="sheq-contrato-plazo ${finalizado ? "finalizado" : plazo !== null && plazo <= 30 ? "proximo" : ""}">${escapar(plazoTexto)}</p><div class="sheq-contrato-recursos"><div><span>Personal</span><strong>${(c.personalIds || []).length}<small> asignado(s)</small></strong><small>${rp.length} requisito(s) documentales</small></div><div><span>Vehículos</span><strong>${(c.vehiculoIds || []).length}<small> asignado(s)</small></strong><small>${rv.length} requisito(s) documentales</small></div></div><div class="sheq-contrato-cumplimiento"><div class="sheq-contrato-cumplimiento-titulo"><span>Cumplimiento documental</span><strong>${evaluaciones.length ? `${porcentaje}%` : "Sin evaluaciones"}</strong></div><div class="sheq-contrato-barra" role="img" aria-label="${evaluaciones.length ? `${ok} de ${evaluaciones.length} asignaciones conformes` : "Sin evaluaciones documentales"}"><span style="width:${porcentaje}%"></span></div><div class="sheq-contrato-estados"><div class="conforme"><strong>${ok}</strong><small>Acreditados</small></div><div class="observado"><strong>${obs}</strong><small>Con observaciones</small></div><div class="critico"><strong>${no}</strong><small>No acreditados</small></div></div></div><div class="sheq-contract-actions"><button type="button" class="sheq-action sheq-contrato-matriz" data-matriz-contrato="${escapar(c.id)}">Ver matriz →</button>${puedeEditar ? `<button type="button" class="sheq-action" data-asignar-contrato="${escapar(c.id)}">Asignar</button><button type="button" class="sheq-action" data-editar-contrato="${escapar(c.id)}">Editar</button><button type="button" class="sheq-action danger" data-eliminar-contrato="${escapar(c.id)}">Eliminar</button>` : ""}</div></div></article>`;
+
   }).join("") : '<div class="sheq-empty">Crea el primer contrato o faena para comenzar.</div>';
 }
 
+function abrirPendientesRevision() {
+  $("filtroValidacionDocumento").value = "pendiente";
+  $("filtroEstadoDocumento").value = "";
+  $("buscarDocumentoSheq").value = "";
+  document.querySelector('.sheq-tabs button[data-vista="documentos"]').click();
+  renderDocumentos();
+  $("filtroValidacionDocumento").focus();
+}
+
 function renderDocumentos() {
-  const buscar=$("buscarDocumentoSheq").value.trim().toLowerCase(), filtro=$("filtroEstadoDocumento").value;
-  const lista=documentos.filter(d=>{const e=estadoDocumento(d),cumpleFiltro=!filtro||(filtro==="aviso"?["aviso","proximo","critico"].includes(e.key):e.key===filtro);return (!buscar||[d.tipoDocumento,nombreEntidad(d.entidadTipo,d.entidadId),nombreContrato(d.contratoId)].join(" ").toLowerCase().includes(buscar))&&cumpleFiltro;});
-  $("tablaDocumentosSheq").innerHTML=lista.length?lista.map(d=>{const e=estadoDocumento(d),versiones=(d.historial||[]).length;return `<tr><td><strong>${escapar(nombreEntidad(d.entidadTipo,d.entidadId))}</strong><small>${d.entidadTipo==="vehiculo"?"Vehículo":"Trabajador"}</small></td><td>${escapar(d.tipoDocumento)}${versiones?`<small>${versiones} versión(es) anterior(es)</small>`:""}</td><td>${escapar(nombreContrato(d.contratoId))}</td><td>${escapar(fechaVisible(d.fechaVencimiento))}</td><td><span class="sheq-status ${e.key}">${escapar(e.texto)}</span></td><td>${d.archivoUrl?`<a href="${escapar(urlSegura(d.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>`:"Sin archivo"}</td><td><button class="sheq-action" data-historial-documento="${escapar(d.id)}">Historial</button> ${puedeEditar?`<button class="sheq-action" data-editar-documento="${escapar(d.id)}">Revisar</button> <button class="sheq-action danger" data-eliminar-documento="${escapar(d.id)}">Eliminar</button>`:""}</td></tr>`;}).join(""):'<tr><td colspan="7" class="sheq-empty">No se encontraron documentos.</td></tr>';
+  const buscar=$("buscarDocumentoSheq").value.trim().toLowerCase(), filtro=$("filtroEstadoDocumento").value, revision=$("filtroValidacionDocumento").value;
+  const lista=documentos.filter(d=>{
+    const e=vigenciaDocumentoSheq(d), cumpleFiltro=!filtro||(filtro==="aviso"?["aviso","proximo","critico"].includes(e.key):e.key===filtro);
+    return (!buscar||[d.tipoDocumento,nombreEntidad(d.entidadTipo,d.entidadId),nombreContrato(d.contratoId)].join(" ").toLowerCase().includes(buscar))&&cumpleFiltro&&(!revision||revisionDocumentoSheq(d).key===revision);
+  });
+  $("tablaDocumentosSheq").innerHTML=lista.length?lista.map(d=>{
+    const e=vigenciaDocumentoSheq(d),r=revisionDocumentoSheq(d),versiones=(d.historial||[]).length;
+    return `<tr><td><strong>${escapar(nombreEntidad(d.entidadTipo,d.entidadId))}</strong><small>${d.entidadTipo==="vehiculo"?"Vehículo":"Trabajador"}</small></td><td>${escapar(d.tipoDocumento)}${versiones?`<small>${versiones} versión(es) anterior(es)</small>`:""}</td><td>${escapar(nombreContrato(d.contratoId))}</td><td>${escapar(d.fechaVencimiento ? fechaVisible(d.fechaVencimiento) : d.sinVencimiento === true ? "Sin vencimiento" : "Sin fecha registrada")}</td><td><span class="sheq-status ${r.key}">${escapar(r.texto)}</span></td><td><span class="sheq-status ${e.key}">${escapar(e.texto)}</span></td><td>${d.archivoUrl?`<a href="${escapar(urlSegura(d.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>`:"Sin archivo"}</td><td><button class="sheq-action" data-historial-documento="${escapar(d.id)}">Historial</button> ${puedeEditar?`<button class="sheq-action" data-editar-documento="${escapar(d.id)}">Revisar</button> <button class="sheq-action" data-renovar-documento="${escapar(d.id)}">Renovar</button> <button class="sheq-action danger" data-eliminar-documento="${escapar(d.id)}">Eliminar</button>`:""}</td></tr>`;
+  }).join(""):'<tr><td colspan="8" class="sheq-empty">No se encontraron documentos.</td></tr>';
 }
 
 function abrirListaDocumentos(tipo, id) {
@@ -328,7 +367,7 @@ function abrirListaDocumentos(tipo, id) {
   $("listaDocumentosSubtitulo").textContent = `${lista.length} documento(s) registrado(s)`;
   $("listaDocumentosEntidad").innerHTML = lista.length ? lista.map(item => {
     const estado = estadoDocumento(item);
-    return `<article class="sheq-documento-entidad-item"><div class="sheq-documento-entidad-info"><strong>${escapar(item.tipoDocumento || "Documento sin nombre")}</strong><small>Inicio: ${escapar(fechaVisible(item.fechaEmision))} · Vencimiento: ${escapar(fechaVisible(item.fechaVencimiento))}</small><span class="sheq-status ${estado.key}">${escapar(estado.texto)}</span></div><div class="sheq-documento-entidad-acciones">${item.archivoUrl ? `<a class="sheq-action" href="${escapar(urlSegura(item.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>` : '<span class="sheq-sin-archivo">Sin archivo</span>'}${puedeEditar ? `<button class="sheq-action" data-editar-documento="${escapar(item.id)}" data-desde-lista-documentos>Modificar</button><button class="sheq-action danger" data-eliminar-documento="${escapar(item.id)}" data-desde-lista-documentos>Borrar</button>` : ""}</div></article>`;
+    return `<article class="sheq-documento-entidad-item"><div class="sheq-documento-entidad-info"><strong>${escapar(item.tipoDocumento || "Documento sin nombre")}</strong><small>Inicio: ${escapar(fechaVisible(item.fechaEmision))} · Vencimiento: ${escapar(fechaVisible(item.fechaVencimiento))}</small><span class="sheq-status ${estado.key}">${escapar(estado.texto)}</span></div><div class="sheq-documento-entidad-acciones">${item.archivoUrl ? `<a class="sheq-action" href="${escapar(urlSegura(item.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>` : '<span class="sheq-sin-archivo">Sin archivo</span>'}${puedeEditar ? `<button class="sheq-action" data-editar-documento="${escapar(item.id)}" data-desde-lista-documentos>Modificar</button><button class="sheq-action" data-renovar-documento="${escapar(item.id)}" data-desde-lista-documentos>Renovar</button><button class="sheq-action danger" data-eliminar-documento="${escapar(item.id)}" data-desde-lista-documentos>Borrar</button>` : ""}</div></article>`;
   }).join("") : '<div class="sheq-empty">Todavía no se han agregado documentos.</div>';
   abrirModal("modalListaDocumentos");
 }
@@ -348,6 +387,10 @@ document.addEventListener("click", evento => {
   if (alerta.dataset.alertaDocumento) {
     const item = documentos.find(documento => documento.id === alerta.dataset.alertaDocumento);
     if (item) abrirDocumento(item);
+    return;
+  }
+  if (alerta.dataset.alertaFaltanteVehiculo) {
+    abrirDocumento(null,{tipo:"vehiculo",id:alerta.dataset.alertaFaltanteVehiculo,contratoId:alerta.dataset.alertaContrato,requisitos:[alerta.dataset.alertaRequisito]});
     return;
   }
   if (alerta.dataset.alertaFaltante) {
@@ -395,9 +438,9 @@ function abrirHistorialDocumento(id) {
   const historial = item.historial || [];
   const anteriores = historial.map((version, indice) => ({ version, indice })).reverse().map(({ version, indice }, posicion) => {
     const puedePurgar = puedeEditar && version.archivoRuta && version.archivoRuta !== item.archivoRuta && !version.archivoEliminado;
-    return `<article class="sheq-historial-item"><div><strong>Versión anterior ${historial.length - posicion}</strong><small>${escapar(fechaHoraVisible(version.fechaModificacion))} · ${escapar(nombreResponsable(version.modificadoPor))}</small></div><p><strong>${escapar(version.motivo || "Modificación sin motivo registrado")}</strong><small>${escapar(version.tipoDocumento || "Documento")} · ${escapar(fechaVisible(version.fechaVencimiento))}</small></p><div class="sheq-historial-acciones">${version.archivoUrl && !version.archivoEliminado ? `<a class="sheq-action" href="${escapar(urlSegura(version.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>` : "Archivo retirado"}${puedePurgar ? `<button class="sheq-action danger" data-purgar-version="${escapar(id)}" data-version-indice="${escapar(indice)}">Eliminar archivo</button>` : ""}</div></article>`;
+    return `<article class="sheq-historial-item"><div><strong>Versión anterior ${historial.length - posicion}</strong><small>${escapar(fechaHoraVisible(version.fechaModificacion))} · ${escapar(nombreResponsable(version.modificadoPor))}</small></div><p><strong>${escapar(version.motivo || "Modificación sin motivo registrado")}</strong><small>${escapar(version.tipoDocumento || "Documento")} · ${escapar(fechaVisible(version.fechaVencimiento))}</small></p><div class="sheq-historial-acciones">${version.archivoUrl && !version.archivoEliminado ? `<a class="sheq-action" href="${escapar(urlSegura(version.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>` : "Archivo retirado"}${puedePurgar ? `<button class="sheq-action danger" data-purgar-version="${escapar(id)}" data-version-indice="${escapar(indice)}">Retirar archivo antiguo</button>` : ""}</div></article>`;
   }).join("");
-  $("historialDocumentoContenido").innerHTML = actual + (anteriores || '<div class="sheq-matriz-vacio">Este documento todavía no tiene modificaciones.</div>');
+  $("historialDocumentoContenido").innerHTML = '<p class="sheq-historial-nota">Las versiones anteriores conservan su trazabilidad. Puedes retirar un archivo histórico cuando tu empresa determine que ya no necesita conservarlo; el archivo actual no se elimina desde aquí.</p>' + actual + (anteriores || '<div class="sheq-matriz-vacio">Este documento todavía no tiene modificaciones.</div>');
   abrirModal("modalHistorialDocumento");
 }
 
@@ -423,7 +466,7 @@ async function eliminarArchivoHistorico(id, indice) {
   documentos = await obtenerColeccion("sheqDocumentos");
   renderTodo();
   abrirHistorialDocumento(id);
-  await mensaje("Archivo eliminado", "El archivo histórico fue eliminado y la auditoría se conservó.", "exito");
+
 }
 
 function renderTodo(){prepararSelectores();renderPanel();renderMatrizCumplimiento();renderPersonal();renderVehiculos();renderContratos();renderDocumentos();}
@@ -609,10 +652,24 @@ function actualizarRutDocumento() {
 }
 
 function crearFilaDocumento(item = null) {
+  const estadoInicial = item?.estado || (item?.id ? "aprobado" : "pendiente");
+  const vigenciaInicial = item?.sinVencimiento === true ? "sin-vencimiento" : fechaISO(item?.fechaVencimiento) ? "con-vencimiento" : "";
   const fila = document.createElement("article");
   fila.className = "sheq-documento-fila";
   fila.dataset.documentoId = item?.id || "";
-  fila.innerHTML = `<div class="sheq-documento-fila-numero" aria-hidden="true"></div><label class="sheq-documento-nombre-campo">Documento<input class="documento-nombre" maxlength="120" placeholder="Nombre del documento" required ${item?.requisito || item?.catalogo ? "readonly" : ""} value="${escapar(item?.tipoDocumento || "")}"></label><label class="sheq-fecha-inicio-campo">Fecha de inicio<input class="documento-inicio" type="date" value="${escapar(fechaISO(item?.fechaEmision))}"></label><label class="sheq-fecha-final-campo">Fecha final<input class="documento-final" type="date" value="${escapar(fechaISO(item?.fechaVencimiento))}"></label><label class="sheq-validacion-campo">Validación<select class="documento-validacion"><option value="pendiente" ${(item?.estado || "aprobado") === "pendiente" ? "selected" : ""}>Pendiente</option><option value="aprobado" ${(item?.estado || "aprobado") === "aprobado" ? "selected" : ""}>Aprobado / Apto</option><option value="observado" ${item?.estado === "observado" ? "selected" : ""}>Observado / Apto con restricciones</option><option value="rechazado" ${item?.estado === "rechazado" ? "selected" : ""}>Rechazado / No acreditado</option></select></label><label class="sheq-archivo-campo">Adjuntar documento<span class="sheq-archivo-control"><input class="documento-archivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" ${item?.requisito ? "required" : ""}><span class="sheq-archivo-boton">Seleccionar archivo</span><span class="sheq-archivo-nombre">Ningún archivo seleccionado</span></span><small>${item?.archivoUrl ? "Se conservará el archivo actual si no adjuntas otro." : "PDF: máximo 3 MB. Foto móvil o Word: máximo 20 MB."}</small></label>${item?.id ? "" : '<button type="button" class="sheq-quitar-documento" aria-label="Quitar documento">Quitar</button>'}`;
+  fila.innerHTML = `<div class="sheq-documento-fila-numero" aria-hidden="true"></div><label class="sheq-documento-nombre-campo">Documento<input class="documento-nombre" maxlength="120" placeholder="Nombre del documento" required ${item?.requisito || item?.catalogo ? "readonly" : ""} value="${escapar(item?.tipoDocumento || "")}"></label><label class="sheq-fecha-inicio-campo">Fecha de inicio<input class="documento-inicio" type="date" value="${escapar(fechaISO(item?.fechaEmision))}"></label><div class="sheq-fecha-final-campo"><label>Vigencia<select class="documento-vigencia" required><option value="">Seleccionar</option><option value="con-vencimiento" ${vigenciaInicial === "con-vencimiento" ? "selected" : ""}>Tiene vencimiento</option><option value="sin-vencimiento" ${vigenciaInicial === "sin-vencimiento" ? "selected" : ""}>Sin vencimiento</option></select></label><label class="sheq-vencimiento-fecha">Fecha de vencimiento<input class="documento-final" type="date" value="${escapar(fechaISO(item?.fechaVencimiento))}"></label></div><label class="sheq-validacion-campo">Validación<select class="documento-validacion"><option value="pendiente" ${estadoInicial === "pendiente" ? "selected" : ""}>Pendiente</option><option value="aprobado" ${estadoInicial === "aprobado" ? "selected" : ""}>Aprobado / Apto</option><option value="observado" ${item?.estado === "observado" ? "selected" : ""}>Observado / Apto con restricciones</option><option value="rechazado" ${item?.estado === "rechazado" ? "selected" : ""}>Rechazado / No acreditado</option></select></label><label class="sheq-archivo-campo">Adjuntar documento<span class="sheq-archivo-control"><input class="documento-archivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,.avif,.doc,.docx,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" ${item?.archivoUrl || item?.archivoRuta ? "" : "required"}><span class="sheq-archivo-boton">Seleccionar archivo</span><span class="sheq-archivo-nombre">Ningún archivo seleccionado</span></span><small>${item?.archivoUrl ? "Se conservará el archivo actual si no adjuntas otro." : "PDF: máximo 3 MB. Foto móvil o Word: máximo 20 MB."}</small></label>${item?.id ? "" : '<button type="button" class="sheq-quitar-documento" aria-label="Quitar documento">Quitar</button>'}`;
+  const vigencia = fila.querySelector(".documento-vigencia"), final = fila.querySelector(".documento-final"), inicio = fila.querySelector(".documento-inicio");
+  const actualizarVigencia = () => {
+    const tieneFecha = vigencia.value === "con-vencimiento";
+    final.required = tieneFecha;
+    final.disabled = !tieneFecha;
+    final.closest("label").hidden = !tieneFecha;
+    if (vigencia.value === "sin-vencimiento") final.value = "";
+    final.min = inicio.value;
+  };
+  vigencia.addEventListener("change", actualizarVigencia);
+  inicio.addEventListener("change", actualizarVigencia);
+  actualizarVigencia();
   fila.querySelector(".documento-archivo").addEventListener("change", evento => {
     const nombre = evento.target.files[0]?.name || "Ningún archivo seleccionado";
     fila.querySelector(".sheq-archivo-nombre").textContent = nombre;
@@ -632,6 +689,14 @@ function actualizarNumeracionDocumentos() {
 function abrirDocumento(item=null,preset={}) {
   limpiarForm("formDocumento");
   $("formDocumento").dataset.contratoId = preset.contratoId || item?.contratoId || "";
+  const renovando = Boolean(item && preset.renovar);
+  $("formDocumento").dataset.renovacion = renovando ? "true" : "false";
+  $("modalDocumento").querySelector("header h2").textContent = renovando ? "Renovar documento" : "Documentación SHEQ";
+  $("modalDocumento").querySelector("header p").textContent = renovando ? "Carga el respaldo actualizado conservando la trazabilidad del documento." : "Actualiza el RUT y registra uno o varios antecedentes del trabajador.";
+  $("modalDocumento").querySelector(".sheq-documentos-toolbar small").textContent = renovando ? "Renueva este documento; la versión anterior permanecerá en Historial." : "Agrega todos los documentos que necesites en una sola operación.";
+  $("avisoRenovacionDocumento").hidden = !renovando;
+  $("documentoEntidadId").disabled = renovando;
+  $("btnAgregarDocumentacion").hidden = renovando;
   actualizarEntidadesDocumento();
   $("listaDocumentacion").innerHTML = "";
   $("catalogoCargaDocumentos").hidden = true;
@@ -642,7 +707,13 @@ function abrirDocumento(item=null,preset={}) {
     $("documentoId").value = item.id;
     $("documentoEntidadId").value = item.entidadId || "";
     $("documentoObservaciones").value = item.observaciones || "";
-    crearFilaDocumento(item);
+    crearFilaDocumento(renovando ? {...item,estado:"pendiente",fechaEmision:"",fechaVencimiento:"",sinVencimiento:false,archivoUrl:"",archivoRuta:""} : item);
+    if (renovando) {
+      $("documentoMotivo").value = "Renovación documental";
+      const fila = $("listaDocumentacion").lastElementChild;
+      fila.querySelector(".documento-nombre").readOnly = true;
+      fila.querySelector(".documento-validacion").disabled = true;
+    }
   } else {
     if (preset.id) $("documentoEntidadId").value = preset.id;
     const requisitos = Array.isArray(preset.requisitos) ? preset.requisitos : [];
@@ -660,8 +731,14 @@ async function guardarDocumento(e){
   if(!entidadId)throw new Error("Debes seleccionar el trabajador o vehículo asociado.");
   const filas=Array.from($("listaDocumentacion").querySelectorAll(".sheq-documento-fila"));
   if(!filas.length)throw new Error("Debes agregar al menos un documento.");
+  const renovando = $("formDocumento").dataset.renovacion === "true";
   const motivo=$("documentoMotivo").value.trim();
   if($("documentoId").value&&!motivo)throw new Error("Debes indicar el motivo de la modificación.");
+  // Validar todas las filas antes de subir el primer archivo.
+  for (const fila of filas) {
+    const anterior = documentos.find(d => d.id === fila.dataset.documentoId);
+    validarDocumentoSheq({nombre:fila.querySelector(".documento-nombre").value, vigencia:fila.querySelector(".documento-vigencia").value, fechaInicio:fila.querySelector(".documento-inicio").value, fechaFinal:fila.querySelector(".documento-final").value, archivo:fila.querySelector(".documento-archivo").files[0], archivoExistente:!renovando && Boolean(anterior?.archivoUrl || anterior?.archivoRuta)});
+  }
   const nuevosArchivos=[];
   const preparados=[];
   let rutNoActualizado=false;
@@ -670,7 +747,7 @@ async function guardarDocumento(e){
     for(const [indice,fila] of filas.entries()){
       const id=fila.dataset.documentoId||"",anterior=id?documentos.find(d=>d.id===id):null;
       const tipoDocumento=fila.querySelector(".documento-nombre").value.trim();
-      const estado=fila.querySelector(".documento-validacion").value;
+      const estado=renovando ? "pendiente" : fila.querySelector(".documento-validacion").value;
       const archivo=fila.querySelector(".documento-archivo").files[0];
       const fechaInicio=fila.querySelector(".documento-inicio").value,fechaFinal=fila.querySelector(".documento-final").value;
       if(!tipoDocumento)throw new Error(`Debes escribir el nombre del documento ${indice+1}.`);
@@ -696,7 +773,7 @@ async function guardarDocumento(e){
         await uploadBytes(storageRef,archivoCarga,{contentType:tipoCarga});
         archivoUrl=await getDownloadURL(storageRef);
       }
-      preparados.push({id,anterior,datos:{empresaId,sucursalId:usuario.sucursalId,entidadTipo,entidadId,tipoDocumento,contratoId:anterior?.contratoId||$("formDocumento").dataset.contratoId||"",fechaEmision:fechaInicio,fechaVencimiento:fechaFinal,estado,validacionExplicita:true,observaciones:$("documentoObservaciones").value.trim(),archivoUrl,archivoRuta,historial:anterior?[...(anterior.historial||[]),versionDocumento(anterior,motivo)]:[],actualizadoPor:usuario.uid,fechaActualizacion:serverTimestamp()}});
+      preparados.push({id,anterior,datos:{empresaId,sucursalId:usuario.sucursalId,entidadTipo,entidadId,tipoDocumento,contratoId:anterior?.contratoId||$("formDocumento").dataset.contratoId||"",fechaEmision:fechaInicio,...validarDocumentoSheq({nombre:tipoDocumento,vigencia:fila.querySelector(".documento-vigencia").value,fechaInicio,fechaFinal,archivo,archivoExistente:!renovando && Boolean(anterior?.archivoUrl||anterior?.archivoRuta)}),estado,validacionExplicita:true,observaciones:$("documentoObservaciones").value.trim(),archivoUrl,archivoRuta,historial:anterior?[...(anterior.historial||[]),versionDocumento(anterior,motivo)]:[],actualizadoPor:usuario.uid,fechaActualizacion:serverTimestamp()}});
     }
     const batch=writeBatch(db);
     for(const preparado of preparados){
@@ -782,7 +859,7 @@ async function eliminarDocumentoCompleto(id){
 
 function exportarCSV(){const filas=[["Entidad","Tipo entidad","Documento","Contrato/faena","Emisión","Vencimiento","Estado","Observaciones"],...documentos.map(d=>[nombreEntidad(d.entidadTipo,d.entidadId),d.entidadTipo,d.tipoDocumento,nombreContrato(d.contratoId),fechaISO(d.fechaEmision),fechaISO(d.fechaVencimiento),estadoDocumento(d).texto,d.observaciones||""])];const csv=filas.map(f=>f.map(v=>`"${String(v).replaceAll('"','""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`Acreditaciones_SHEQ_${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(a.href);}
 
-function enlazarEventos(){document.querySelectorAll(".sheq-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".sheq-tabs button,.sheq-vista").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelector(`[data-panel="${escapar(b.dataset.vista)}"]`).classList.add("active");}));document.querySelectorAll("[data-cerrar-modal]").forEach(b=>b.addEventListener("click",()=>cerrarModal(b.dataset.cerrarModal)));$("documentoEntidadId").addEventListener("change",actualizarRutDocumento);$("btnAgregarDocumentacion").addEventListener("click",alternarCatalogoCarga);$("btnDocumentoPersonalizado").addEventListener("click",()=>crearFilaDocumento());$("listaCatalogoCarga").addEventListener("change",evento=>{const input=evento.target.closest('input[type="checkbox"]');if(!input)return;const clave=claveDocumento(input.value),filas=Array.from($("listaDocumentacion").querySelectorAll(".sheq-documento-fila"));const existente=filas.find(fila=>claveDocumento(fila.querySelector(".documento-nombre").value)===clave);if(input.checked&&!existente)crearFilaDocumento({tipoDocumento:input.value,catalogo:true});if(!input.checked&&existente&&!existente.dataset.documentoId)existente.remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("listaDocumentacion").addEventListener("click",evento=>{const boton=evento.target.closest(".sheq-quitar-documento");if(!boton)return;boton.closest(".sheq-documento-fila").remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("buscarPersonalSheq").addEventListener("input",renderPersonal);$("buscarDocumentoSheq").addEventListener("input",renderDocumentos);$("filtroEstadoDocumento").addEventListener("change",renderDocumentos);$("buscarAsignacionPersonal").addEventListener("input",()=>filtrarAsignacion("persona"));$("buscarAsignacionVehiculos").addEventListener("input",()=>filtrarAsignacion("vehiculo"));$("btnNuevoContrato").addEventListener("click",()=>abrirContrato());$("btnNuevoVehiculo").addEventListener("click",()=>abrirVehiculo());$("btnNuevoDocumento").addEventListener("click",()=>abrirDocumento());$("btnExportarSheq").addEventListener("click",exportarCSV);$("formContrato").addEventListener("submit",e=>guardarContrato(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formAsignacion").addEventListener("submit",e=>guardarAsignacion(e).catch(error=>mensaje("No se pudo asignar",error.message,"error")));$("formVehiculo").addEventListener("submit",e=>guardarVehiculo(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formDocumento").addEventListener("submit",e=>guardarDocumento(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.editarContrato)abrirContrato(contratos.find(x=>x.id===b.dataset.editarContrato));if(b.dataset.asignarContrato)abrirAsignacion(b.dataset.asignarContrato);if(b.dataset.cargarFaltantes){const contrato=contratos.find(x=>x.id===$("asignacionContratoId").value);const tipo=b.dataset.entidadTipo,id=b.dataset.cargarFaltantes;const requisitos=requisitosFaltantes(tipo,id,contrato);abrirDocumento(null,{tipo,id,contratoId:contrato.id,requisitos});}if(b.dataset.eliminarContrato)eliminar("sheqContratos",b.dataset.eliminarContrato,"Se eliminará el contrato o faena. Los documentos conservarán su historial.");if(b.dataset.editarVehiculo)abrirVehiculo(vehiculos.find(x=>x.id===b.dataset.editarVehiculo));if(b.dataset.documentoPersona)abrirDocumento(null,{tipo:"persona",id:b.dataset.documentoPersona});if(b.dataset.documentoVehiculo)abrirDocumento(null,{tipo:"vehiculo",id:b.dataset.documentoVehiculo});if(b.dataset.matrizPersona)abrirMatrizPersona(b.dataset.matrizPersona);if(b.dataset.matrizContrato)abrirMatrizContrato(b.dataset.matrizContrato);if(b.dataset.historialDocumento)abrirHistorialDocumento(b.dataset.historialDocumento);if(b.dataset.purgarVersion)eliminarArchivoHistorico(b.dataset.purgarVersion,Number(b.dataset.versionIndice)).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));if(b.dataset.editarDocumento)abrirDocumento(documentos.find(x=>x.id===b.dataset.editarDocumento));if(b.dataset.eliminarDocumento)eliminarDocumentoCompleto(b.dataset.eliminarDocumento).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));});[$("btnSalirSheq"),$("btnSalirSheqTop")].forEach(b=>b.addEventListener("click",cerrarSesion));const toggle=document.querySelector(".mobile-menu-toggle"),back=document.querySelector(".mobile-menu-backdrop"),side=$("sheqSidebar");const cerrar=()=>{side.classList.remove("open");back.classList.remove("active");toggle.setAttribute("aria-expanded","false")};toggle.addEventListener("click",()=>{side.classList.toggle("open");back.classList.toggle("active");toggle.setAttribute("aria-expanded",String(side.classList.contains("open")))});back.addEventListener("click",cerrar);}
+function enlazarEventos(){ document.querySelectorAll("[data-filtro-alertas]").forEach(b=>b.addEventListener("click",()=>{filtroAlertasResumen=b.dataset.filtroAlertas;mostrarTodasAlertas=false;renderAlertasAgrupadas();})); $("btnTodasAlertasSheq").addEventListener("click",()=>{mostrarTodasAlertas=!mostrarTodasAlertas;renderAlertasAgrupadas();}); $("btnMatrizResumen").addEventListener("click",()=>document.querySelector('.sheq-tabs button[data-vista="matriz"]').click()); $("btnPendientesRevision").addEventListener("click",abrirPendientesRevision); $("filtroValidacionDocumento").addEventListener("change",renderDocumentos);document.querySelectorAll(".sheq-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".sheq-tabs button,.sheq-vista").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelector(`[data-panel="${escapar(b.dataset.vista)}"]`).classList.add("active");}));document.querySelectorAll("[data-cerrar-modal]").forEach(b=>b.addEventListener("click",()=>cerrarModal(b.dataset.cerrarModal)));$("documentoEntidadId").addEventListener("change",actualizarRutDocumento);$("btnAgregarDocumentacion").addEventListener("click",alternarCatalogoCarga);$("btnDocumentoPersonalizado").addEventListener("click",()=>crearFilaDocumento());$("listaCatalogoCarga").addEventListener("change",evento=>{const input=evento.target.closest('input[type="checkbox"]');if(!input)return;const clave=claveDocumento(input.value),filas=Array.from($("listaDocumentacion").querySelectorAll(".sheq-documento-fila"));const existente=filas.find(fila=>claveDocumento(fila.querySelector(".documento-nombre").value)===clave);if(input.checked&&!existente)crearFilaDocumento({tipoDocumento:input.value,catalogo:true});if(!input.checked&&existente&&!existente.dataset.documentoId)existente.remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("listaDocumentacion").addEventListener("click",evento=>{const boton=evento.target.closest(".sheq-quitar-documento");if(!boton)return;boton.closest(".sheq-documento-fila").remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("buscarPersonalSheq").addEventListener("input",renderPersonal);$("buscarDocumentoSheq").addEventListener("input",renderDocumentos);$("filtroEstadoDocumento").addEventListener("change",renderDocumentos);$("buscarAsignacionPersonal").addEventListener("input",()=>filtrarAsignacion("persona"));$("buscarAsignacionVehiculos").addEventListener("input",()=>filtrarAsignacion("vehiculo"));$("btnNuevoContrato").addEventListener("click",()=>abrirContrato());$("btnNuevoVehiculo").addEventListener("click",()=>abrirVehiculo());$("btnNuevoDocumento").addEventListener("click",()=>abrirDocumento());$("btnExportarSheq").addEventListener("click",exportarCSV);$("formContrato").addEventListener("submit",e=>guardarContrato(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formAsignacion").addEventListener("submit",e=>guardarAsignacion(e).catch(error=>mensaje("No se pudo asignar",error.message,"error")));$("formVehiculo").addEventListener("submit",e=>guardarVehiculo(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formDocumento").addEventListener("submit",e=>guardarDocumento(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.editarContrato)abrirContrato(contratos.find(x=>x.id===b.dataset.editarContrato));if(b.dataset.asignarContrato)abrirAsignacion(b.dataset.asignarContrato);if(b.dataset.cargarFaltantes){const contrato=contratos.find(x=>x.id===$("asignacionContratoId").value);const tipo=b.dataset.entidadTipo,id=b.dataset.cargarFaltantes;const requisitos=requisitosFaltantes(tipo,id,contrato);abrirDocumento(null,{tipo,id,contratoId:contrato.id,requisitos});}if(b.dataset.eliminarContrato)eliminar("sheqContratos",b.dataset.eliminarContrato,"Se eliminará el contrato o faena. Los documentos conservarán su historial.");if(b.dataset.editarVehiculo)abrirVehiculo(vehiculos.find(x=>x.id===b.dataset.editarVehiculo));if(b.dataset.documentoPersona)abrirDocumento(null,{tipo:"persona",id:b.dataset.documentoPersona});if(b.dataset.documentoVehiculo)abrirDocumento(null,{tipo:"vehiculo",id:b.dataset.documentoVehiculo});if(b.dataset.matrizPersona)abrirMatrizPersona(b.dataset.matrizPersona);if(b.dataset.matrizContrato)abrirMatrizContrato(b.dataset.matrizContrato);if(b.dataset.historialDocumento)abrirHistorialDocumento(b.dataset.historialDocumento);if(b.dataset.purgarVersion)eliminarArchivoHistorico(b.dataset.purgarVersion,Number(b.dataset.versionIndice)).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));if(b.dataset.renovarDocumento && puedeEditar)abrirDocumento(documentos.find(x=>x.id===b.dataset.renovarDocumento),{renovar:true});if(b.dataset.editarDocumento)abrirDocumento(documentos.find(x=>x.id===b.dataset.editarDocumento));if(b.dataset.eliminarDocumento)eliminarDocumentoCompleto(b.dataset.eliminarDocumento).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));});[$("btnSalirSheq"),$("btnSalirSheqTop")].forEach(b=>b.addEventListener("click",cerrarSesion));const toggle=document.querySelector(".mobile-menu-toggle"),back=document.querySelector(".mobile-menu-backdrop"),side=$("sheqSidebar");const cerrar=()=>{side.classList.remove("open");back.classList.remove("active");toggle.setAttribute("aria-expanded","false")};toggle.addEventListener("click",()=>{side.classList.toggle("open");back.classList.toggle("active");toggle.setAttribute("aria-expanded",String(side.classList.contains("open")))});back.addEventListener("click",cerrar);}
 
 function enlazarEventosMatriz() {
   ["filtroMatrizContrato", "filtroMatrizTipo", "filtroMatrizEstado"].forEach(id => $(id).addEventListener("change", renderMatrizCumplimiento));

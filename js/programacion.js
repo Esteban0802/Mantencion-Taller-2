@@ -1,3 +1,4 @@
+import { avisosSheqAsignacion } from "./programacion-sheq.js?v=20261211-1";
 import { app, auth, db } from "./firebase-config.js";
 import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261104-1";
 import { moduloActivo } from "./modulos.js?v=20261018-2";
@@ -65,6 +66,8 @@ let usuariosEmpresa = [];
 let sucursalesEmpresa = [];
 let asignacionesEmpresa = [];
 let asignacionesSemana = [];
+let contratosSheq = [];
+let sheqConsultaFallida = false;
 let documentosSheq = [];
 let vehiculosSheq = [];
 let ausenciasEmpresa = [];
@@ -420,18 +423,25 @@ function actualizarSelectoresAsignacion({ usuariosSeleccionados = [], usuarioSel
 async function cargarDocumentosSheq() {
   documentosSheq = [];
   vehiculosSheq = [];
+  contratosSheq = [];
+  sheqConsultaFallida = false;
+  $("campoContratoSheq").hidden = !moduloActivo(empresa, "sheq");
   if (!PUEDE_EDITAR || !moduloActivo(empresa, "sheq")) return;
   try {
-    const [documentosSnap, vehiculosSnap] = await Promise.all([
+    const [documentosSnap, vehiculosSnap, contratosSnap] = await Promise.all([
       getDocs(query(collection(db, "sheqDocumentos"), ...filtrosAmbitoProgramacion())),
-      getDocs(query(collection(db, "sheqVehiculos"), ...filtrosAmbitoProgramacion()))
+      getDocs(query(collection(db, "sheqVehiculos"), ...filtrosAmbitoProgramacion())),
+      getDocs(query(collection(db, "sheqContratos"), ...filtrosAmbitoProgramacion()))
     ]);
     documentosSheq = documentosSnap.docs.map(item => ({ id: item.id, ...item.data() }));
     vehiculosSheq = vehiculosSnap.docs
       .map(item => ({ id: item.id, ...item.data() }))
       .sort((a, b) => nombreVehiculo(a).localeCompare(nombreVehiculo(b), "es"));
+    contratosSheq = contratosSnap.docs.map(item => ({ id: item.id, ...item.data() }));
+    prepararContratoSheq();
     prepararSelectorVehiculos();
   } catch (error) {
+    sheqConsultaFallida = true;
     console.warn("No se pudieron consultar los datos SHEQ para Programación:", error);
   }
 }
@@ -459,49 +469,38 @@ async function cargarDatosOperativosProgramacion() {
   })));
 }
 
+function prepararContratoSheq(id = "") {
+  const select = $("asignacionContratoSheq");
+  select.innerHTML = '<option value="">Sin faena seleccionada · revisión general</option>' + contratosSheq.map(c => `<option value="${escapar(c.id)}">${escapar(`${c.cliente || "Cliente"} · ${c.ubicacion || c.faena || c.nombre || "Contrato"}`)}</option>`).join("");
+  if (id && !contratosSheq.some(c => c.id === id)) {
+    const opcion = document.createElement("option"); opcion.value = id; opcion.textContent = "Faena anterior no disponible · no evaluable"; select.append(opcion);
+  }
+  select.value = id;
+}
+
 function actualizarAlertaSheqTrabajador() {
   const contenedor = $("alertaSheqProgramacion");
   if (!contenedor) return;
-  const usuarioIds = [...new Set([
-    ...idsUsuariosSeleccionados(),
-    $("asignacionSupervisor")?.value || "",
-    $("asignacionSheq")?.value || ""
-  ].filter(Boolean))];
-  const alertasPersonas = usuarioIds.flatMap(usuarioId => {
-    const perfil = usuariosEmpresa.find(item => item.id === usuarioId);
-    return documentosSheq
-      .filter(item => item.entidadTipo === "persona" && item.entidadId === usuarioId)
-      .map(documento => ({
-        documento,
-        estado: estadoDocumentoAcreditacion(documento),
-        nombre: nombreUsuario(perfil || {})
-      }));
-  });
-  const vehiculoId = $("asignacionVehiculo")?.value || "";
-  const vehiculo = vehiculosSheq.find(item => item.id === vehiculoId);
-  const alertasVehiculo = vehiculoId ? documentosSheq
-    .filter(item => item.entidadTipo === "vehiculo" && item.entidadId === vehiculoId)
-    .map(documento => ({
-      documento,
-      estado: estadoDocumentoAcreditacion(documento),
-      nombre: nombreVehiculo(vehiculo || {})
-    })) : [];
-  const alertas = [...alertasPersonas, ...alertasVehiculo];
-  const vencidos = alertas.filter(item => item.estado.key === "vencido");
-  const proximos = alertas.filter(item => ["aviso", "proximo", "critico"].includes(item.estado.key));
-  if ((!usuarioIds.length && !vehiculoId) || (!vencidos.length && !proximos.length)) {
-    contenedor.hidden = true;
-    contenedor.innerHTML = "";
-    return;
-  }
-  const afectados = vencidos.length ? vencidos : proximos;
-  const entidadesAfectadas = [...new Set(afectados.map(item => item.nombre))];
-  const nombres = afectados.slice(0, 3).map(item => `${item.nombre}: ${item.documento.tipoDocumento || "Documento"}`).join(", ");
-  const restantes = afectados.length > 3 ? ` y ${afectados.length - 3} más` : "";
-  const esVencido = vencidos.length > 0;
-  contenedor.className = `alerta-sheq-programacion ${esVencido ? "vencido" : "proximo"}`;
-  contenedor.innerHTML = `<strong>${esVencido ? "Alerta SHEQ" : "Aviso SHEQ"}</strong><span>${entidadesAfectadas.length} persona(s) o vehículo(s) presenta(n) ${afectados.length} documento(s) ${esVencido ? "vencido(s)" : "próximo(s) a vencer"}: ${escapar(nombres)}${escapar(restantes)}. La asignación puede continuar.</span>`;
-  contenedor.hidden = false;
+  contenedor.replaceChildren(); contenedor.hidden = true;
+  if (!moduloActivo(empresa, "sheq")) return;
+  const ids = [...new Set([...idsUsuariosSeleccionados(), $("asignacionSupervisor")?.value, $("asignacionSheq")?.value].filter(Boolean))];
+  const vehiculo = vehiculosSheq.find(v => v.id === $("asignacionVehiculo")?.value);
+  const contratoId = $("asignacionContratoSheq")?.value || "";
+  const contrato = contratosSheq.find(c => c.id === contratoId);
+  const fecha = $("asignacionFecha")?.value;
+  const hoy = fecha ? new Date(`${fecha}T12:00:00`) : new Date();
+  if (!ids.length && !vehiculo) return;
+  const alertas = avisosSheqAsignacion({personas:ids.map(id => ({id,nombre:nombreUsuario(usuariosEmpresa.find(u => u.id === id) || {})})), vehiculo:vehiculo ? {id:vehiculo.id,nombre:nombreVehiculo(vehiculo)} : null, documentos:documentosSheq,contrato,hoy});
+  const sinEvaluar = sheqConsultaFallida || (contratoId && !contrato);
+  const faltanRequisitos = contrato && ((ids.length && !contrato.requisitosPersonal?.length) || (vehiculo && !contrato.requisitosVehiculos?.length));
+  if (!sinEvaluar && !alertas.length && !faltanRequisitos) return;
+  const critico = alertas.some(a => ["faltante","vencido"].includes(a.key));
+  contenedor.className = `alerta-sheq-programacion ${critico ? "vencido" : "proximo"}`;
+  const titulo = document.createElement("strong"); titulo.textContent = critico ? "Alerta SHEQ" : "Aviso SHEQ";
+  const texto = document.createElement("span");
+  const detalle = alertas.slice(0,6).map(a => `${a.nombre}: ${a.requisito} — ${a.texto}`).join("; ");
+  texto.textContent = `${sinEvaluar ? "No se pudo comprobar la documentación de la faena. " : ""}${contrato ? "Requisitos de la faena seleccionada, evaluados para la fecha de asignación. " : "Revisión general de documentos registrados. "}${detalle}${alertas.length>6 ? ` y ${alertas.length-6} aviso(s) más` : ""}${faltanRequisitos ? " No hay requisitos definidos para algunas entidades seleccionadas." : ""} La asignación y la publicación pueden continuar.`;
+  contenedor.append(titulo,texto); contenedor.hidden = false;
 }
 
 async function cargarSemana({ datosPrevios = null } = {}) {
@@ -906,6 +905,7 @@ function cerrarModal(id) {
 
 function limpiarFormulario() {
   $("formAsignacion").reset();
+  prepararContratoSheq();
   $("asignacionId").value = "";
   $("asignacionFecha").value = fechaISO(semanaInicio);
   $("asignacionGrupo").value = grupoActivo === "mi-semana" ? "tecnico" : grupoActivo;
@@ -945,6 +945,7 @@ function abrirAsignacion(id) {
     supervisorSeleccionado: asignacion.supervisorIds?.[0] || "",
     sheqSeleccionado: asignacion.sheqIds?.[0] || ""
   });
+  prepararContratoSheq(asignacion.sheqContratoId || "");
   $("asignacionCliente").value = asignacion.cliente || "";
   $("asignacionContrato").checked = asignacion.contrato === true;
   $("asignacionFixPrice").checked = asignacion.fixPrice === true;
@@ -1036,6 +1037,7 @@ async function guardarAsignacion(evento) {
     sheqIds: sheqId ? [sheqId] : [],
     tipo: $("asignacionTipo").value,
     cliente: $("asignacionCliente").value.trim(),
+    sheqContratoId: $("asignacionContratoSheq").value,
     contrato: $("asignacionContrato").checked,
     fixPrice: $("asignacionFixPrice").checked,
     actividad: ordenesServicio[0]?.actividad || "",
@@ -1463,6 +1465,8 @@ function configurarInterfaz() {
     const boton = evento.target.closest(".btn-quitar-os");
     if (boton) boton.closest(".fila-asignacion-os")?.remove();
   });
+  $("asignacionContratoSheq").addEventListener("change", actualizarAlertaSheqTrabajador);
+  $("asignacionFecha").addEventListener("change", actualizarAlertaSheqTrabajador);
   $("asignacionVehiculo").addEventListener("change", actualizarAlertaSheqTrabajador);
   $("asignacionSupervisor").addEventListener("change", actualizarAlertaSheqTrabajador);
   $("asignacionSheq").addEventListener("change", actualizarAlertaSheqTrabajador);

@@ -39,3 +39,12 @@
 .sheq-alert.aviso i{background:#e4a823}.sheq-alert.critico i{background:#ef7f1a}
 .sheq-alert-link{width:100%;font:inherit;text-align:left;cursor:pointer;transition:border-color .18s,background .18s,transform .18s,box-shadow .18s}.sheq-alert-link:hover{border-color:#91b9db;background:#f2f8fd;box-shadow:0 6px 16px rgba(17,65,103,.09);transform:translateY(-1px)}.sheq-alert-link:focus-visible{outline:3px solid rgba(22,137,232,.22);outline-offset:2px}.sheq-alert-link time{justify-self:end}
 .sheq-requisito-manual{position:sticky;z-index:2;top:45px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 10px;padding:10px;border:1px solid #d6e4ee;border-radius:10px;background:#f4f9fd}.sheq-form .sheq-requisito-manual input{min-height:38px;background:#fff}.sheq-requisito-manual button{padding:7px 11px;border:1px solid #9fc3df;border-radius:8px;color:#0868b9;background:#fff;font:inherit;font-size:12px;font-weight:800;cursor:pointer}.sheq-requisito-manual button:hover{background:#e9f4fc}@media(max-width:560px){.sheq-requisito-manual{grid-template-columns:1fr}.sheq-requisito-manual button{width:100%}}
+
+/* La vigencia ocupa la columna existente sin cambiar el diseño adaptable. */
+.sheq-documento-fila .sheq-fecha-final-campo{display:grid;gap:8px}
+.sheq-documento-fila .sheq-fecha-final-campo label[hidden]{display:none}
+
+.sheq-kpi-revision{display:grid;gap:6px;text-align:left;padding:18px;border:1px solid #bfdcf3;border-radius:14px;background:#edf6ff;color:#125c98;font:inherit;cursor:pointer}.sheq-kpi-revision span{font-size:13px}.sheq-kpi-revision strong{font-size:30px}.sheq-kpi-revision small{font-size:11px}.sheq-kpi-revision:hover{background:#e1f0ff}.sheq-kpi-revision:focus-visible{outline:3px solid #1298ea;outline-offset:3px}.sheq-filters{flex-wrap:wrap}.sheq-status.anterior,.sheq-status.sin-fecha{color:#60768a;background:#edf2f6}
+.sheq-page .sheq-filters select,.sheq-page .sheq-filters input{background:#fff;color:#173047;border:1px solid #c8d8e5}.sheq-page .sheq-list-header h3{color:#173047}
+
+.sheq-historial-nota{padding:13px 15px;border:1px solid #c4def2;border-radius:12px;background:#edf6ff;color:#315b7d;font-size:12px;line-height:1.6}.sheq-historial-nota[hidden]{display:none}

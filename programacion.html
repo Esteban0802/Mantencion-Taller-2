@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
-  <link rel="modulepreload" href="js/programacion.js?v=20261202-4">
+  <link rel="modulepreload" href="js/programacion.js?v=20261211-1">
   <link rel="modulepreload" href="js/firebase-config.js">
   <script src="js/sidebar-preload.js?v=20261018-6"></script>
   <title>Programación semanal | Vectaria</title>
@@ -102,6 +102,7 @@
           <label class="control-modalidad-asignacion" for="asignacionContrato"><input type="checkbox" id="asignacionContrato"><span>Contrato</span></label>
           <label class="control-modalidad-asignacion" for="asignacionFixPrice"><input type="checkbox" id="asignacionFixPrice"><span>Fix Price</span></label>
         </div>
+        <div class="campo campo-ancho" id="campoContratoSheq"><label for="asignacionContratoSheq">Contrato o faena SHEQ</label><select id="asignacionContratoSheq"><option value="">Sin faena seleccionada · revisión general</option></select><small>Opcional. Revisa requisitos de esta faena sin bloquear la asignación ni la publicación.</small></div>
         <div class="campo campo-ancho"><label>Órdenes de servicio</label><div id="listaAsignacionOs" class="lista-asignacion-os"></div><button type="button" id="btnAgregarOs" class="btn-agregar-os">+ Agregar nueva OS</button><small>Cada OS puede indicar su equipo, actividad, observación e instrucción de cierre.</small></div>
         <div id="alertaInventarioProgramacion" class="alerta-inventario-programacion campo-ancho" hidden></div>
         <div class="campo campo-ancho"><label for="asignacionVehiculo">Vehículo</label><select id="asignacionVehiculo"><option value="">Sin vehículo asignado</option></select><small>Se muestran los vehículos incorporados en la sección SHEQ.</small></div>
@@ -142,6 +143,6 @@
   </div>
 
 <script src="js/components/notificaciones.js?v=20261202-5"></script>
-  <script type="module" src="js/programacion.js?v=20261202-4"></script>
+  <script type="module" src="js/programacion.js?v=20261211-1"></script>
 </body>
 </html>
