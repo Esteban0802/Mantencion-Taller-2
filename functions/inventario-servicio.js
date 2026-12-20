@@ -88,7 +88,7 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
     const perfil=perfilSnap.data(), empresa=empresaSnap.data(), sucursal=sucursalSnap.data();
     if (!perfilSnap.exists || perfil.activo !== true || perfil.rol !== usuario.rol || perfil.empresaId !== usuario.empresaId || perfil.sucursalId !== usuario.sucursalId ||
       !sucursalSnap.exists || sucursal.empresaId !== usuario.empresaId || sucursal.activa === false) fallo("permission-denied", "La asignación del usuario o sucursal cambió.");
-    if (!empresaSnap.exists || empresa.activa === false || ESTADOS_BLOQUEADOS.includes(empresa.suscripcion?.estado) || empresa.modulos?.inventario === false) {
+    if (!empresaSnap.exists || require("./prueba-gratuita").vencida(empresa) || empresa.activa === false || ESTADOS_BLOQUEADOS.includes(empresa.suscripcion?.estado) || empresa.modulos?.inventario === false) {
       fallo("failed-precondition", "La empresa no permite operar en Inventario.");
     }
     const orden=ordenSnap.data();
@@ -130,6 +130,8 @@ async function gestionarServicio({ db, bucket, usuario, datos, ahora = Date.now(
       if (accion === "editar" && (!ordenSnap.exists || datos.version !== orden.version)) fallo("failed-precondition", "La OS cambió. Recarga sus datos antes de editar.");
       if (accion === "editar" && (orden.tieneMovimientos || orden.items.some(i=>i.recibido>0 || i.retirado>0))) fallo("failed-precondition", "La OS ya tiene movimientos. Sus datos se conservan para mantener la trazabilidad.");
       const items=nuevos.map(i=>({...i,recibido:0,retirado:0}));
+      const consumir=accion==='crear'&&!taller?await require('./contratos-sucursal').consumirOrden({tx,db,sucursalId:usuario.sucursalId,empresaId:usuario.empresaId,tipo:'os',ahora}):()=>{};
+      consumir();
       sincronizar({...identificacion,items,ubicacion:texto(datos.ubicacion,180)});
       tx.set(ordenRef,{...identificacion,ubicacion:texto(datos.ubicacion,180),empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,items,...resumenServicio(items),
         version:(orden?.version || 0)+1,creadoPor:orden?.creadoPor || usuario.uid,fechaIngreso:orden?.fechaIngreso ?? ahora,

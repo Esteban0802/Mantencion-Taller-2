@@ -4,7 +4,7 @@ import { crearFlujoLibre, obtenerPlantillaLibre, actualizarFlujoLibre } from "./
 import { montarFlujoLibre } from "./flujo-libre-vista.js?v=20261202-3";
 import { etapasDePlantilla, etapasDeOT, actualizarVisibilidadFlujo } from "./flujo-etapas.js?v=20261031-2";
 import { identidadDeSucursal, combinarPlantillasSucursal } from "./configuracion-alcance.js?v=20261031-3";
-import { protegerPagina, cerrarSesion as cerrarSesionGlobal } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion as cerrarSesionGlobal } from "./session.js?v=20261215-prueba1";
 
 import { db, auth, storage } from "./firebase-config.js";
 import { obtenerModulosEmpresa } from "./modulos.js?v=20261018-2";

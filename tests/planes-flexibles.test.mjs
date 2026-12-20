@@ -10,10 +10,10 @@ import {
 } from "../js/planes-flexibles.js";
 import { moduloActivo, obtenerModulosEmpresa } from "../js/modulos.js";
 
-test("el catálogo contiene los cuatro planes comerciales definidos", () => {
+test("el catálogo contiene los tres planes por sucursal acordados", () => {
   assert.deepEqual(
     PLANES_FLEXIBLES_BASE.map(plan => plan.id),
-    ["esencial", "profesional", "operacion", "corporativo"]
+    ["esencial", "profesional", "operacion"]
   );
 });
 
@@ -23,15 +23,15 @@ test("cada plan conserva sus límites comerciales", () => {
   const operacion = PLANES_FLEXIBLES_BASE.find(plan => plan.id === "operacion");
   assert.deepEqual(
     [esencial.maxUsuarios, esencial.maxOTMensuales, esencial.maxSucursales, esencial.maxStorageGB, esencial.maxModulosElegibles],
-    [25, 75, 1, 25, 2]
+    [10, 75, 1, 25, 6]
   );
   assert.deepEqual(
     [profesional.maxUsuarios, profesional.maxOTMensuales, profesional.maxSucursales, profesional.maxStorageGB, profesional.maxModulosElegibles],
-    [60, 180, 2, 75, 5]
+    [30, 180, 1, 75, 6]
   );
   assert.deepEqual(
     [operacion.maxUsuarios, operacion.maxOTMensuales, operacion.maxSucursales, operacion.maxStorageGB, operacion.maxModulosElegibles],
-    [100, 300, 3, 150, 6]
+    [60, 300, 1, 150, 6]
   );
 });
 

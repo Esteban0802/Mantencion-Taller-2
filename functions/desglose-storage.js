@@ -7,7 +7,7 @@ async function obtenerDesglose({ db, bucket, usuario, empresaId }) {
   if (usuario.rol === "admin_sucursal" && !propia) denegar();
   const sucursales = await db.collection("sucursales").where("empresaId", "==", empresaId).get();
   if (propia && !sucursales.docs.some(d => d.id === propia)) denegar();
-  const filas = new Map(sucursales.docs.map(d => [d.id, { sucursalId: d.id, nombre: d.data().nombre || "Sucursal", bytes: 0, archivos: 0, papeleraBytes: 0 }]));
+  const filas = new Map(sucursales.docs.map(d => [d.id, { sucursalId: d.id, nombre: d.data().nombre || "Sucursal", ...(d.data().contrato?{limiteGB:d.data().contrato.maxStorageGB}:{}),bytes: 0, archivos: 0, papeleraBytes: 0 }]));
   const generales = { bytes: 0, archivos: 0 }, sinSucursal = { bytes: 0, archivos: 0 };
   const [ots, papelera] = await Promise.all(["ots", "otsPapelera"].map(c => db.collection(c).where("empresaId", "==", empresaId).get()));
   const ordenes = new Map(ots.docs.map(d => [d.id, { sucursalId: d.data().sucursalId, papelera: false }]));
@@ -21,7 +21,7 @@ async function obtenerDesglose({ db, bucket, usuario, empresaId }) {
       vistas.add(archivo.name);
       const partes = archivo.name.split("/");
       const ot = partes[0] === "ots" ? ordenes.get(partes[1]) : null;
-      const sucursalId = ot ? ot.sucursalId : ["sucursales", "inventario", "inventarioServicio", "inventarioTaller"].includes(partes[2]) ? partes[3] : null;
+      const sucursalId = archivo.metadata?.metadata?.cuotaSucursalId || (ot ? ot.sucursalId : ["sucursales", "inventario", "inventarioServicio", "inventarioTaller"].includes(partes[2]) ? partes[3] : null);
       const fila = sucursalId ? filas.get(sucursalId) || sinSucursal : ot ? sinSucursal : generales;
       const bytes = Math.max(0, Number(archivo.metadata?.size || 0));
       fila.bytes += bytes; fila.archivos++;

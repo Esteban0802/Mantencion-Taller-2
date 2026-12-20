@@ -150,108 +150,216 @@
       "collectionGroup": "otsResumen",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "cerrada", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cerrada",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsResumen",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" },
-        { "fieldPath": "cerrada", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cerrada",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsResumen",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "cerrada", "order": "ASCENDING" },
-        { "fieldPath": "gantt.fechaTermino", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cerrada",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "gantt.fechaTermino",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsResumen",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" },
-        { "fieldPath": "cerrada", "order": "ASCENDING" },
-        { "fieldPath": "gantt.fechaTermino", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cerrada",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "gantt.fechaTermino",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "reservasAlmacenamiento",
       "queryScope": "COLLECTION_GROUP",
       "fields": [
-        { "fieldPath": "estado", "order": "ASCENDING" },
-        { "fieldPath": "creadaEn", "order": "ASCENDING" }
+        {
+          "fieldPath": "estado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "creadaEn",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsPapelera",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" },
-        { "fieldPath": "avisoEliminacionEn", "order": "ASCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "avisoEliminacionEn",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsPapelera",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "ots",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "ots",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsResumen",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "otsResumen",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" },
-        { "fieldPath": "fechaCreacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaCreacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
       "collectionGroup": "inventarioItems",
       "queryScope": "COLLECTION",
       "fields": [
-        { "fieldPath": "empresaId", "order": "ASCENDING" },
-        { "fieldPath": "sucursalId", "order": "ASCENDING" },
-        { "fieldPath": "fechaActualizacion", "order": "DESCENDING" }
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaActualizacion",
+          "order": "DESCENDING"
+        }
       ]
     },
     {
@@ -272,12 +380,89 @@
         }
       ]
     },
-    {"collectionGroup": "inventarioTaller", "queryScope": "COLLECTION", "fields": [{"fieldPath": "empresaId", "order": "ASCENDING"}, {"fieldPath": "sucursalId", "order": "ASCENDING"}, {"fieldPath": "fechaActualizacion", "order": "DESCENDING"}]},
-    {"collectionGroup": "inventarioTallerMovimientos", "queryScope": "COLLECTION", "fields": [{"fieldPath": "empresaId", "order": "ASCENDING"}, {"fieldPath": "sucursalId", "order": "ASCENDING"}, {"fieldPath": "ordenId", "order": "ASCENDING"}, {"fieldPath": "fechaRegistro", "order": "DESCENDING"}]},
-    {"collectionGroup": "inventarioTaller", "queryScope": "COLLECTION", "fields": [{"fieldPath": "empresaId", "order": "ASCENDING"}, {"fieldPath": "sucursalId", "order": "ASCENDING"}, {"fieldPath": "cierreEstado", "order": "ASCENDING"}]}
+    {
+      "collectionGroup": "inventarioTaller",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaActualizacion",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "inventarioTallerMovimientos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "ordenId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "fechaRegistro",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "inventarioTaller",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "empresaId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "sucursalId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "cierreEstado",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "empresas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "pruebaGratuita.estado",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "pruebaGratuita.finEn",
+          "order": "ASCENDING"
+        }
+      ]
+    }
   ],
   "fieldOverrides": [
-    { "collectionGroup": "otsPapelera", "fieldPath": "orden", "indexes": [] },
-    { "collectionGroup": "otsPapelera", "fieldPath": "resumen", "indexes": [] }
+    {
+      "collectionGroup": "otsPapelera",
+      "fieldPath": "orden",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "otsPapelera",
+      "fieldPath": "resumen",
+      "indexes": []
+    }
   ]
 }

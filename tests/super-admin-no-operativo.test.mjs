@@ -1,8 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from 'node:vm';
 
 const leer = ruta => readFile(new URL(`../${ruta}`, import.meta.url), "utf8");
+
+test('el panel global carga empresas sin consultar OT ni depender de permisos operativos',async()=>{
+ const source=(await leer('js/super-admin.js')).replace(/\r\n/g,'\n'),fn=source.match(/async function cargarDatosGlobales\(\) \{[\s\S]*?\n\}\n\nasync function cargarEmpresas/)[0].replace(/\nasync function cargarEmpresas$/,'');
+ const llamadas=[],contenido={innerHTML:''},renders=[];
+ const c=vm.createContext({db:{},empresas:[],usuarios:[],sucursales:[],planes:[],configuracionSistema:{},CONFIGURACION_BASE:{},vistaActual:'empresas',console,
+  document:{getElementById:()=>contenido,querySelector:()=>null},collection:(_,nombre)=>nombre,doc:(_,nombre,id)=>({nombre,id}),
+  getDocs:async nombre=>{llamadas.push(nombre);if(nombre==='ots')throw Error('Consulta operativa denegada');return{docs:nombre==='empresas'?[{id:'empresa-a',data:()=>({nombre:'Empresa A'})}]:[]};},
+  getDoc:async()=>({exists:()=>false}),normalizarPlan:p=>p,aplicarIdentidadGlobal(){},cambiarVistaSuperAdmin:v=>renders.push(v)});
+ vm.runInContext(fn,c);await c.cargarDatosGlobales();assert.equal(c.empresas.length,1);assert.equal(c.empresas[0].id,'empresa-a');assert.deepEqual(renders,['empresas']);assert(!llamadas.includes('ots'));assert(!contenido.innerHTML.includes('No fue posible'));
+});
 
 test("el menú de empresa oculta la operación al Super Admin", async () => {
   const codigo = await leer("js/empresa-admin.js");

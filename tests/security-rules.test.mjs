@@ -49,6 +49,101 @@ const PROJECT_ID = process.env.GCLOUD_PROJECT || "demo-no-project";
 const FIRESTORE_PORT = Number(process.env.FIRESTORE_EMULATOR_PORT || 8080);
 const STORAGE_PORT = Number(process.env.STORAGE_EMULATOR_PORT || 9199);
 let testEnv;
+test('la eliminación definitiva de empresa no se puede omitir con un borrado directo del navegador',async()=>{
+ await assertFails(deleteDoc(doc(firestoreComo('super-admin'),'empresas','empresa-a')));
+ await assertFails(deleteDoc(doc(firestoreComo('admin-a'),'empresas','empresa-a')));
+ await assertSucceeds(getDoc(doc(firestoreComo('super-admin'),'empresas','empresa-a')));
+});
+test('prueba vencida por fecha bloquea escrituras antes de la tarea automática y conserva lectura',async()=>{
+ const cambio={rut:'12.345.678-9',fechaActualizacion:new Date()};
+ await assertSucceeds(updateDoc(doc(firestoreComo('sheq-a'),'usuarios','taller-a'),cambio));
+ await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'empresas','empresa-a'),{pruebaGratuita:{estado:'activa',inicioEn:Date.now()-31*86400000,finEn:Date.now()-1000}}));
+ const db=firestoreComo('sheq-a');
+ await assertSucceeds(getDoc(doc(db,'sheqDocumentos','documento-sheq-a')));
+ await assertFails(updateDoc(doc(db,'sheqDocumentos','documento-sheq-a'),{estado:'aprobado'}));
+ await assertFails(updateDoc(doc(db,'usuarios','taller-a'),{...cambio,rut:'11.111.111-1'}));
+ await assertFails(updateDoc(doc(firestoreComo('admin-a'),'empresas','empresa-a'),{pruebaGratuita:{estado:'convertida'}}));
+ await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'empresas','empresa-a'),{pruebaGratuita:{estado:'convertida',finEn:Date.now()-1000}}));
+ await assertSucceeds(getDoc(doc(db,'sheqDocumentos','documento-sheq-a')));
+ await assertSucceeds(updateDoc(doc(db,'usuarios','taller-a'),{...cambio,rut:'11.111.111-1'}));
+});
+test('contratos por sucursal: impide saltarse el cupo con OT antigua y protege contadores comerciales',async()=>{
+ await testEnv.withSecurityRulesDisabled(async c=>{
+  const db=c.firestore();await updateDoc(doc(db,'empresas','empresa-a'),{contratacionPorSucursal:true});
+  await setDoc(doc(db,'sucursales/sucursal-a/consumosMensuales/2026-12'),{otTaller:75});
+  await setDoc(doc(db,'sucursales/sucursal-b/consumosMensuales/2026-12'),{otTaller:1});
+ });
+ const jefe=firestoreComo('jefe-a');
+ await assertFails(setDoc(doc(jefe,'ots','bypass-cuota'),{empresaId:'empresa-a',sucursalId:'sucursal-a',creadoPor:'jefe-a',estado:'INGRESO',cerrada:false,ingresoAprobado:false,evaluacionAprobada:false,overhaulRequerido:true,overhaulAprobado:false,pruebasAprobado:false}));
+ await assertSucceeds(getDoc(doc(jefe,'sucursales/sucursal-a/consumosMensuales/2026-12')));
+ await assertFails(getDoc(doc(jefe,'sucursales/sucursal-b/consumosMensuales/2026-12')));
+ for(const uid of ['admin-a','admin-sucursal-a','jefe-a','super-admin'])await assertFails(setDoc(doc(firestoreComo(uid),'sucursales/sucursal-a/consumosMensuales/2026-12'),{otTaller:0}));
+ for(const uid of ['admin-a','admin-sucursal-a'])await assertFails(updateDoc(doc(firestoreComo(uid),'sucursales','sucursal-a'),{contrato:{maxUsuarios:9999}}));
+});
+
+test('el destino de recuperación conserva tipos y usa precondiciones reales de Firestore en el emulador',async()=>{
+ const {crearDestino}=createRequire(import.meta.url)('../functions/recuperacion-empresa-destino');
+ const api=async(method,path,body)=>{
+  assert(path.startsWith('projects/'+PROJECT_ID+'/databases/(default)/documents'));
+  const r=await fetch('http://127.0.0.1:'+FIRESTORE_PORT+'/v1/'+path,{method,headers:{Authorization:'Bearer owner','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+  const data=await r.json();if(!r.ok)throw Object.assign(Error(data.error?.message||'Error emulado'),{code:r.status===404?'not-found':'failed-precondition'});return data;
+ };
+ const destino=crearDestino({api,projectId:PROJECT_ID,auth:{},origen:{},archivo:{}});
+ // Firestore almacena timestamps con precisión de microsegundos.
+ const documento={ruta:'ots/ot-abierta-a',campos:{empresaId:{stringValue:'empresa-a'},sucursalId:{stringValue:'sucursal-a'},estado:{stringValue:'RECUPERADA'},fecha:{timestampValue:'2026-12-11T12:00:00.123456Z'}}};
+ await destino.validarAmbito('empresa-a',[documento]);await destino.lote('empresa-a',[{documento,borrar:false}]);
+ const actual=await api('GET','projects/'+PROJECT_ID+'/databases/(default)/documents/ots/ot-abierta-a');assert.equal(actual.fields.estado.stringValue,'RECUPERADA');assert.equal(actual.fields.fecha.timestampValue,'2026-12-11T12:00:00.123456Z');
+ await destino.lote('empresa-a',[{documento,borrar:false}]);
+ let interceptar=true;
+ const concurrente=crearDestino({api:async(method,path,body)=>{
+  if(method==='POST'&&interceptar){interceptar=false;await api('POST',path,{writes:[{update:{name:'projects/'+PROJECT_ID+'/databases/(default)/documents/ots/ot-abierta-a',fields:{...actual.fields,estado:{stringValue:'CAMBIO CONCURRENTE'}}}}]});}
+  return api(method,path,body);
+ },projectId:PROJECT_ID,auth:{},origen:{},archivo:{}});
+ await assert.rejects(concurrente.lote('empresa-a',[{documento:{...documento,campos:{...documento.campos,estado:{stringValue:'REEMPLAZO'}}},borrar:false}]),{code:'failed-precondition'});
+ assert.equal((await api('GET','projects/'+PROJECT_ID+'/databases/(default)/documents/ots/ot-abierta-a')).fields.estado.stringValue,'CAMBIO CONCURRENTE');
+ await assert.rejects(destino.lote('empresa-a',[{documento:{ruta:'ots/ot-abierta-b',campos:documento.campos},borrar:false}]),{code:'permission-denied'});
+ await destino.lote('empresa-a',[{documento:{ruta:'ots/ot-abierta-a/historial/recuperada',campos:{estado:{stringValue:'INGRESO'}}},borrar:false}]);
+ await destino.lote('empresa-a',[{documento:{ruta:'ots/ot-abierta-a/historial/recuperada',campos:{}},borrar:true}]);
+ await assert.rejects(api('GET','projects/'+PROJECT_ID+'/databases/(default)/documents/ots/ot-abierta-a/historial/recuperada'),{code:'not-found'});
+});
+
+test('la recuperación bloquea la empresa afectada, protege el control y mantiene operativa otra empresa',async()=>{
+ await testEnv.withSecurityRulesDisabled(async c=>{
+  await setDoc(doc(c.firestore(),'recuperacionesEmpresas','empresa-a'),{bloqueada:true,solicitudId:'ensayo',inicioEn:Date.now()});
+  await setDoc(doc(c.firestore(),'recuperacionesEmpresas/empresa-a/solicitudes','ensayo'),{motivo:'Privado'});
+ });
+ for(const uid of ['admin-a','admin-sucursal-a','jefe-a','planificador-a','bodeguero-a','sheq-a','tecnico-a']){
+  const db=firestoreComo(uid);
+  await assertSucceeds(getDoc(doc(db,'recuperacionesEmpresas','empresa-a')));
+  await assertFails(getDoc(doc(db,'ots','ot-abierta-a')));
+  await assertFails(updateDoc(doc(db,'sheqDocumentos','documento-sheq-a'),{estado:'aprobado'}));
+  await assertFails(setDoc(doc(db,'recuperacionesEmpresas','empresa-a'),{bloqueada:false}));
+  await assertFails(getDoc(doc(db,'recuperacionesEmpresas/empresa-a/solicitudes','ensayo')));
+ }
+ const superDb=firestoreComo('super-admin');
+ await assertFails(updateDoc(doc(superDb,'empresas','empresa-a'),{activa:false}));
+ await assertFails(deleteDoc(doc(superDb,'empresas','empresa-a')));
+ await assertFails(updateDoc(doc(superDb,'sucursales','sucursal-a'),{activa:false}));
+ await assertFails(updateDoc(doc(superDb,'usuarios','taller-a'),{rut:'123'}));
+ await assertFails(getDoc(doc(firestoreComo('taller-b'),'recuperacionesEmpresas','empresa-a')));
+ await assertSucceeds(getDoc(doc(firestoreComo('taller-b'),'ots','ot-abierta-b')));
+ await testEnv.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'recuperacionesEmpresas','empresa-a'),{bloqueada:false}));
+ await assertSucceeds(getDoc(doc(firestoreComo('jefe-a'),'ots','ot-abierta-a')));
+});
+
+test('el historial y bloqueo de recuperaciones solo se modifican mediante el servidor, incluso para Super Admin', async () => {
+  await testEnv.withSecurityRulesDisabled(async c => {
+    for (const name of ['recuperacionesSistema','controlRecuperacionesSistema','respaldosEmpresas','respaldosEmpresas/empresa-a/copias']) await setDoc(doc(c.firestore(),name,'ensayo'),{estado:'lista',solicitadoPor:'super-admin'});
+  });
+  for (const uid of ['super-admin','admin-a','jefe-a','planificador-a','bodeguero-a','sheq-a','tecnico-a']) {
+    for (const name of ['recuperacionesSistema','controlRecuperacionesSistema','respaldosEmpresas','respaldosEmpresas/empresa-a/copias']) {
+      const reference=doc(firestoreComo(uid),name,'ensayo');
+      await assertFails(getDoc(reference));
+      await assertFails(setDoc(reference,{estado:'eliminada'}));
+      await assertFails(deleteDoc(reference));
+    }
+  }
+});
 
 test("Servicio permite consultar solo el inventario y movimientos de la sucursal y bloquea toda escritura directa",async()=>{
   await testEnv.withSecurityRulesDisabled(async c=>{
@@ -2507,6 +2602,7 @@ test("la cuota de empresa impide que dos cargas simultáneas ocupen el mismo esp
   await testEnv.withSecurityRulesDisabled(async contexto => {
     const db = contexto.firestore();
     await setDoc(doc(db, "empresas", "empresa-cuota"), { activa: true, storageCuotaVersion: 1, maxStorageGB: 10 / 1024 ** 3, storageUsadoBytes: 0, storageReservadoBytes: 0, storageArchivos: 0 });
+    await updateDoc(doc(db, "sucursales", "sucursal-a"), { empresaId: "empresa-cuota" });
     await setDoc(doc(db, "ots", "ot-cuota"), { empresaId: "empresa-cuota", sucursalId: "sucursal-a", cerrada: false, estado: "INGRESO" });
     for (const uid of ["tecnico-a", "jefe-a"]) await updateDoc(doc(db, "usuarios", uid), { empresaId: "empresa-cuota" });
   });

@@ -22,6 +22,11 @@ service cloud.firestore {
       return profileExists() && profile().activo == true;
     }
 
+    function empresaDisponible(empresaId) {
+      return !exists(/databases/$(database)/documents/recuperacionesEmpresas/$(empresaId)) ||
+        get(/databases/$(database)/documents/recuperacionesEmpresas/$(empresaId)).data.bloqueada != true;
+    }
+
     function recentAuthentication() {
       return signedIn() && request.auth.token.auth_time is int &&
         request.auth.token.auth_time >= (request.time.toMillis() / 1000) - 900;
@@ -31,7 +36,8 @@ service cloud.firestore {
       let empresa = get(
         /databases/$(database)/documents/empresas/$(empresaId)
       ).data;
-      return (!('activa' in empresa) || empresa.activa != false) &&
+      return empresaDisponible(empresaId) && (!('activa' in empresa) || empresa.activa != false) &&
+        (!('pruebaGratuita' in empresa) || empresa.pruebaGratuita.estado == 'convertida' || (empresa.pruebaGratuita.estado == 'activa' && empresa.pruebaGratuita.finEn is number && request.time.toMillis() < empresa.pruebaGratuita.finEn)) &&
         (!('suscripcion' in empresa) || (empresa.suscripcion is map &&
           (!('estado' in empresa.suscripcion) || !(empresa.suscripcion.estado in
             ['cancelacion_solicitada', 'periodo_exportacion', 'pendiente_eliminacion', 'cancelada']))));
@@ -113,8 +119,8 @@ service cloud.firestore {
     }
 
     function canReadBranchData(data) {
-      return (isCompanyWideAdmin() && sameCompany(data)) ||
-        (isBranchRole() && sameBranch(data));
+      return empresaDisponible(data.empresaId) && ((isCompanyWideAdmin() && sameCompany(data)) ||
+        (isBranchRole() && sameBranch(data)));
     }
 
     function canReadSheq(data) {
@@ -136,6 +142,7 @@ service cloud.firestore {
 
     function canManageProgramming(data) {
       return (
+        empresaDisponible(data.empresaId) &&
         hasRole(['planificador']) && sameBranch(data) &&
         moduloEtapaActivo(empresaDeOT(data), 'programacion')
       );
@@ -150,6 +157,7 @@ service cloud.firestore {
 
     function canReadProgrammingDraft(data) {
       return (
+        empresaDisponible(data.empresaId) &&
         sameBranch(data) && hasRole(['planificador', 'bodeguero']) &&
         moduloEtapaActivo(empresaDeOT(data), 'programacion')
       );
@@ -503,7 +511,7 @@ service cloud.firestore {
         request.resource.data.debeCambiarPassword == false
       ) || (
         (
-          isSuperAdmin() ||
+          (isSuperAdmin() && empresaDisponible(resource.data.empresaId)) ||
           (
             hasRole(['sheq']) &&
             sameBranch(resource.data) &&
@@ -524,9 +532,11 @@ service cloud.firestore {
         activeUser() && profile().empresaId == empresaId
       );
 
-      allow create, delete: if isSuperAdmin();
+      allow create: if isSuperAdmin() && empresaDisponible(empresaId);
+      // La baja definitiva debe pasar por el servidor y retirar también sus copias.
+      allow delete: if false;
 
-      allow update: if isSuperAdmin() || (
+      allow update: if (isSuperAdmin() && empresaDisponible(empresaId)) || (
         hasRole(['admin_empresa']) &&
         profile().empresaId == empresaId &&
         companyOperational(empresaId) &&
@@ -545,7 +555,8 @@ service cloud.firestore {
       );
 
       match /pagos/{pagoId} {
-        allow read, create, update: if isSuperAdmin();
+        allow read: if isSuperAdmin();
+        allow create, update: if isSuperAdmin() && empresaDisponible(empresaId);
         allow delete: if false;
       }
     }
@@ -561,7 +572,7 @@ service cloud.firestore {
 
       // Los cambios de estado se realizan mediante una Cloud Function para
       // impedir desactivar sucursales con OT abiertas. El SDK Admin omite reglas.
-      allow update: if isSuperAdmin() || (
+      allow update: if (isSuperAdmin() && empresaDisponible(resource.data.empresaId)) || (
         hasRole(['admin_sucursal']) && profile().sucursalId == sucursalId &&
         sameCompany(resource.data) && resource.data.activa == true && canWriteCompany(resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['identidadVisual', 'fechaActualizacion'])
@@ -587,7 +598,13 @@ service cloud.firestore {
         allow delete: if editaSucursal();
       }
 
-      allow delete: if isSuperAdmin() || (
+      match /consumosMensuales/{periodo} {
+        allow read: if isSuperAdmin() || (activeUser() && sameCompany(get(/databases/$(database)/documents/sucursales/$(sucursalId)).data) && (isCompanyWideAdmin() || profile().sucursalId == sucursalId));
+        allow write: if false;
+      }
+      match /historialContrato/{registro} { allow read: if isSuperAdmin(); allow write: if false; }
+
+      allow delete: if (isSuperAdmin() && empresaDisponible(resource.data.empresaId)) || (
         hasRole(['admin_empresa']) && sameCompany(resource.data) &&
         companyOperational(resource.data.empresaId)
       );
@@ -597,6 +614,7 @@ service cloud.firestore {
       allow read: if canReadBranchData(resource.data);
 
       allow create: if activeUser() && (
+          get(/databases/$(database)/documents/empresas/$(request.resource.data.empresaId)).data.get('contratacionPorSucursal', false) != true &&
           sameCompany(request.resource.data) &&
           canWriteCompany(request.resource.data) &&
           sameBranch(request.resource.data) &&
@@ -889,6 +907,7 @@ service cloud.firestore {
 
       allow delete: if (
         hasRole(['planificador']) && sameBranch(resource.data) &&
+        canWriteCompany(resource.data) &&
         moduloEtapaActivo(empresaDeOT(resource.data), 'programacion')
       );
     }
@@ -940,11 +959,13 @@ service cloud.firestore {
       );
       allow create: if activeUser() &&
         sameBranch(request.resource.data) &&
+        canWriteCompany(request.resource.data) &&
         request.resource.data.usuarioId == request.auth.uid &&
         request.resource.data.empresaId == profile().empresaId &&
         moduloEtapaActivo(empresaDeOT(request.resource.data), 'programacion');
       allow update: if activeUser() &&
         sameBranch(resource.data) && sameBranch(request.resource.data) &&
+        canWriteCompany(resource.data) &&
         resource.data.usuarioId == request.auth.uid &&
         request.resource.data.usuarioId == request.auth.uid &&
         request.resource.data.empresaId == resource.data.empresaId &&
@@ -1022,6 +1043,24 @@ service cloud.firestore {
       // El SDK Admin omite estas reglas y completa identidad y fecha desde
       // el servidor; ningún navegador puede inventar o alterar eventos.
       allow create, update, delete: if false;
+    }
+
+    // La administración de recuperaciones pasa exclusivamente por funciones autenticadas.
+    match /recuperacionesSistema/{id} {
+      allow read, write: if false;
+    }
+    match /controlRecuperacionesSistema/{id} {
+      allow read, write: if false;
+    }
+    match /respaldosEmpresas/{document=**} {
+      allow read, write: if false;
+    }
+
+    match /recuperacionesEmpresas/{empresaId} {
+      // Solo el indicador de mantenimiento, sin contenido de las copias.
+      allow get: if signedIn() && (isSuperAdmin() || profile().empresaId == empresaId);
+      allow list, write: if false;
+      match /{document=**} { allow read, write: if false; }
     }
 
     // Todo lo no declarado queda bloqueado.

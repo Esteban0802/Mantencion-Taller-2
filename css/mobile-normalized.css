@@ -1,6 +1,12 @@
 /* Vectaria: normalización móvil compartida.
    Se carga al final de cada módulo para neutralizar estilos heredados. */
 
+/* El estilo heredado de acceso usa 100vw hasta 768px: debe caber en el cuerpo. */
+@media (max-width: 768px) {
+  body.login-overtrack { padding-inline: 0; }
+  body.login-overtrack .login-wrapper { width: 100% !important; max-width: 100%; min-width: 0; box-sizing: border-box; }
+}
+
 @media (max-width: 760px) {
   html,
   body {

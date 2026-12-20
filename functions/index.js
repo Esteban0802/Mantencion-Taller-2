@@ -2,8 +2,8 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { setGlobalOptions } = require("firebase-functions/v2/options");
 const { onObjectFinalized, onObjectDeleted } = require("firebase-functions/storage");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
-const { onDocumentUpdated, onDocumentWritten, onDocumentDeleted } = require("firebase-functions/v2/firestore");
-const { initializeApp } = require("firebase-admin/app");
+const { onDocumentCreated, onDocumentUpdated, onDocumentWritten, onDocumentDeleted } = require("firebase-functions/v2/firestore");
+const { initializeApp, getApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { autorizarEtapasOT } = require("./comentarios-ot");
@@ -56,30 +56,7 @@ const MODULOS_NUCLEO = [
   "ingreso", "evaluacion", "mantencion", "pruebas", "despacho",
   "evidencias", "comentarios", "clientes", "equipos"
 ];
-const PLANES_FLEXIBLES_BASE = {
-  esencial: {
-    nombre: "Esencial", maxUsuarios: 25, maxOTMensuales: 75,
-    maxSucursales: 1, maxStorageGB: 25, maxModulosElegibles: 2,
-    diasPrueba: 14, activo: true,
-    modulosIncluidos: ["inventario_repuestos", "gantt"]
-  },
-  profesional: {
-    nombre: "Profesional", maxUsuarios: 60, maxOTMensuales: 180,
-    maxSucursales: 2, maxStorageGB: 75, maxModulosElegibles: 5,
-    diasPrueba: 14, activo: true,
-    modulosIncluidos: ["inventario_repuestos", "programacion", "gantt", "sheq", "aprobaciones"]
-  },
-  operacion: {
-    nombre: "Operación", maxUsuarios: 100, maxOTMensuales: 300,
-    maxSucursales: 3, maxStorageGB: 150, maxModulosElegibles: 6,
-    diasPrueba: 14, activo: true, modulosIncluidos: Object.keys(MODULOS_COMERCIALES)
-  },
-  corporativo: {
-    nombre: "Corporativo", maxUsuarios: 250, maxOTMensuales: 1000,
-    maxSucursales: 10, maxStorageGB: 500, maxModulosElegibles: 6,
-    diasPrueba: 14, activo: true, modulosIncluidos: Object.keys(MODULOS_COMERCIALES)
-  }
-};
+const PLANES_FLEXIBLES_BASE = Object.fromEntries(Object.entries(require('./contratos-sucursal').PLANES).map(([id,p])=>[id,{...p,modeloContratacion:'sucursal_v1',maxSucursales:1,maxModulosElegibles:Object.keys(MODULOS_COMERCIALES).length,diasPrueba:0,activo:true,modulosIncluidos:Object.keys(MODULOS_COMERCIALES)}]));
 
 function normalizarModulosContratados(valor) {
   const permitidos = new Set(Object.keys(MODULOS_COMERCIALES));
@@ -231,13 +208,19 @@ function permisosPorRol(rol) {
   };
 }
 
-async function obtenerSolicitante(request) {
+async function obtenerSolicitante(request, permitirRecuperacion = false) {
   if (!request.auth?.uid) {
     throw new HttpsError("unauthenticated", "Debes iniciar sesión.");
   }
   const snap = await db.collection("usuarios").doc(request.auth.uid).get();
   if (!snap.exists || snap.data().activo !== true) {
     throw new HttpsError("permission-denied", "La cuenta no está activa.");
+  }
+  if (!permitirRecuperacion) {
+    const empresas = new Set([snap.data().empresaId, request.data?.empresaId]);
+    const ruta = request.data?.ruta;
+    if (typeof ruta === 'string' && ruta.startsWith('empresas/')) empresas.add(ruta.split('/')[1]);
+    for (const empresaId of empresas) await require('./guardia-recuperacion').exigirDisponible(db, empresaId);
   }
   return { uid: request.auth.uid, ...snap.data() };
 }
@@ -256,11 +239,14 @@ function puedeAdministrarEmpresa(solicitante, empresaId) {
 }
 
 function empresaPermiteOperacion(empresa) {
+  const p=empresa?.pruebaGratuita;
+  if(p&&(['vencida','finalizada'].includes(p.estado)||(p.estado==='activa'&&(!Number.isFinite(p.finEn)||Date.now()>=p.finEn))))return false;
   const estado = texto(empresa?.suscripcion?.estado, 60);
   return !ESTADOS_EMPRESA_SOLO_LECTURA.has(estado);
 }
 
 async function exigirEmpresaOperativa(empresaId, solicitante) {
+  await require('./guardia-recuperacion').exigirDisponible(db, empresaId);
   const empresaSnap = await db.collection("empresas").doc(empresaId).get();
   if (!empresaSnap.exists) {
     throw new HttpsError("not-found", "La empresa no existe.");
@@ -556,6 +542,8 @@ async function empresaIdDesdeRutaStorage(ruta) {
 
 async function registrarCambioStorage(evento, signo) {
   const archivo = evento.data;
+  const empresaEvento = archivo.metadata?.cuotaEmpresaId || await empresaIdDesdeRutaStorage(archivo.name);
+  if (await require('./guardia-recuperacion').omitirEvento(db, empresaEvento, evento.time)) return;
   if (archivo.metadata?.cuotaReservaId && archivo.metadata?.cuotaEmpresaId) {
     await actualizarReserva({ db, empresaId: archivo.metadata.cuotaEmpresaId,
       id: archivo.metadata.cuotaReservaId, eliminar: signo < 0 });
@@ -635,7 +623,7 @@ exports.gestionarInventarioServicio = onCall(CALLABLE_OPTIONS, async request => 
   try {
     return await require("./inventario-servicio").gestionarServicio({ db, bucket, usuario, datos: request.data || {} });
   } catch (error) {
-    if (["permission-denied","failed-precondition","invalid-argument","not-found","already-exists"].includes(error.code)) {
+    if (["permission-denied","failed-precondition","invalid-argument","not-found","already-exists","resource-exhausted"].includes(error.code)) {
       throw new HttpsError(error.code, error.message);
     }
     console.error("gestionarInventarioServicio", error.code || error.name);
@@ -648,7 +636,7 @@ exports.gestionarInventarioTaller = onCall(CALLABLE_OPTIONS, async request => {
   try {
     return await require("./inventario-taller").gestionarTaller({ db, bucket, usuario, datos: request.data || {} });
   } catch (error) {
-    if (["permission-denied","failed-precondition","invalid-argument","not-found","already-exists"].includes(error.code)) {
+    if (["permission-denied","failed-precondition","invalid-argument","not-found","already-exists","resource-exhausted"].includes(error.code)) {
       throw new HttpsError(error.code, error.message);
     }
     console.error("gestionarInventarioTaller", error.code || error.name);
@@ -659,6 +647,7 @@ exports.gestionarInventarioTaller = onCall(CALLABLE_OPTIONS, async request => {
 exports.limpiarIdentidadEmpresa = onDocumentUpdated({
   document: "empresas/{empresaId}", region: REGION, retry: true, maxInstances: 1, timeoutSeconds: 120
 }, async evento => {
+  if (await require('./guardia-recuperacion').omitirEvento(db, evento.params.empresaId, evento.time)) return;
   await require("./limpieza-identidad").limpiarIdentidadAnterior({ db, bucket, empresaId: evento.params.empresaId,
     anterior: evento.data.before.data().brandingInforme, actual: evento.data.after.data().brandingInforme });
 });
@@ -666,6 +655,7 @@ exports.limpiarIdentidadEmpresa = onDocumentUpdated({
 exports.limpiarEvidenciasOT = onDocumentUpdated({
   document: "ots/{otId}", region: REGION, retry: true, maxInstances: 1, timeoutSeconds: 540
 }, async evento => {
+  if (await require('./guardia-recuperacion').omitirEvento(db, evento.data.after.data()?.empresaId || evento.data.before.data()?.empresaId, evento.time)) return;
   await require("./limpieza-evidencias").limpiarEvidenciasRetiradas({ db, bucket, otId: evento.params.otId,
     anterior: evento.data.before.data(), actual: evento.data.after.data() });
 });
@@ -673,6 +663,7 @@ exports.limpiarEvidenciasOT = onDocumentUpdated({
 exports.limpiarArchivosDocumentoSheq = onDocumentWritten({
   document: "sheqDocumentos/{documentoId}", region: REGION, retry: true, maxInstances: 1, timeoutSeconds: 540
 }, async evento => {
+  if (await require('./guardia-recuperacion').omitirEvento(db, evento.data.after.data()?.empresaId || evento.data.before.data()?.empresaId, evento.time)) return;
   await require("./limpieza-sheq").limpiarDocumentoSheq({ db, bucket,
     anterior: evento.data.before.data(), actual: evento.data.after.data() });
 });
@@ -680,6 +671,7 @@ exports.limpiarArchivosDocumentoSheq = onDocumentWritten({
 exports.limpiarArchivosVehiculoSheq = onDocumentDeleted({
   document: "sheqVehiculos/{vehiculoId}", region: REGION, retry: true, maxInstances: 1, timeoutSeconds: 540
 }, async evento => {
+  if (await require('./guardia-recuperacion').omitirEvento(db, evento.data.data()?.empresaId, evento.time)) return;
   await require("./limpieza-sheq").limpiarVehiculoSheq({ db, bucket,
     vehiculoId: evento.params.vehiculoId, anterior: evento.data.data() });
 });
@@ -688,6 +680,7 @@ exports.limpiarIdentidadSucursal = onDocumentUpdated({
   document: "sucursales/{sucursalId}", region: REGION, retry: true, maxInstances: 1, timeoutSeconds: 120
 }, async evento => {
   const anterior = evento.data.before.data(), actual = evento.data.after.data();
+  if (await require('./guardia-recuperacion').omitirEvento(db, actual.empresaId || anterior.empresaId, evento.time)) return;
   if (!actual.empresaId || anterior.empresaId !== actual.empresaId) return;
   await require("./limpieza-identidad").limpiarIdentidadAnterior({ db, bucket, empresaId: actual.empresaId, sucursalId: evento.params.sucursalId,
     anterior: anterior.identidadVisual?.brandingInforme, actual: actual.identidadVisual?.brandingInforme });
@@ -749,7 +742,8 @@ exports.crearUsuarioEmpresa = onCall(CALLABLE_OPTIONS, async request => {
   }
   validarRolCreable(solicitante, rol);
 
-  await validarCupoUsuariosEmpresa(empresaId, solicitante);
+  const empresaParaUsuario=await exigirEmpresaOperativa(empresaId,solicitante);
+  if(!empresaParaUsuario.data()?.contratacionPorSucursal)await validarCupoUsuariosEmpresa(empresaId, solicitante);
 
   if (solicitante.rol === "admin_sucursal" &&
       (!sucursalId || solicitante.sucursalId !== sucursalId)) {
@@ -772,10 +766,11 @@ exports.crearUsuarioEmpresa = onCall(CALLABLE_OPTIONS, async request => {
       displayName: `${nombre} ${apellido}`.trim(),
       disabled: false
     });
-    await db.collection("usuarios").doc(cuenta.uid).set({
+    await require('./contratos-sucursal').guardarUsuario({db,empresaId,usuarioId:cuenta.uid,crear:true,cambios:{
       uid: cuenta.uid,
       empresaId,
-      sucursalId,
+      sucursalId:rol==='admin_empresa'?'':sucursalId,
+      ...(rol==='admin_empresa'?{sucursalFacturacionId:sucursalId}:{}),
       nombre,
       apellido,
       nombreCompleto: `${nombre} ${apellido}`.trim(),
@@ -793,12 +788,13 @@ exports.crearUsuarioEmpresa = onCall(CALLABLE_OPTIONS, async request => {
       fechaActualizacion: FieldValue.serverTimestamp(),
       ultimoAcceso: null,
       permisos: permisosPorRol(rol)
-    });
+    }});
   } catch (error) {
     if (cuenta?.uid) await auth.deleteUser(cuenta.uid).catch(() => {});
     if (error?.code === "auth/email-already-exists") {
       throw new HttpsError("already-exists", "El correo ya está registrado.");
     }
+    if(['resource-exhausted','failed-precondition','permission-denied'].includes(error.code))throw new HttpsError(error.code,error.message);
     console.error("crearUsuarioEmpresa", error);
     throw new HttpsError("internal", "No fue posible crear el usuario.");
   }
@@ -836,6 +832,22 @@ exports.crearSucursalEmpresa = onCall(CALLABLE_OPTIONS, async request => {
   }
 
   const empresaSnap = await exigirEmpresaOperativa(empresaId, solicitante);
+
+  if(empresaSnap.data().contratacionPorSucursal){
+    if(empresaSnap.data().pruebaGratuita?.estado==='activa')throw new HttpsError('failed-precondition','Durante la prueba solo se permite una sucursal. Contrata primero un plan.');
+    if(solicitante.rol!=='super_admin')throw new HttpsError('permission-denied','Solicita a Super Admin la contratación de otra sucursal.');
+    const pid=request.data?.planId||empresaSnap.data().plan,plantilla=(await db.collection('planes').doc(pid).get()).data()||{};
+    let contrato;try{contrato=require('./contratos-sucursal').desdePlan(pid,plantilla,request.data?.extras||{});}catch(e){throw new HttpsError(e.code||'invalid-argument',e.message);}
+    const ref=db.collection('sucursales').doc();
+    await db.runTransaction(async tx=>{
+      const er=db.collection('empresas').doc(empresaId),e=await tx.get(er),same=await tx.get(db.collection('sucursales').where('empresaId','==',empresaId).where('codigo','==',codigo));
+      if(!e.exists||!empresaPermiteOperacion(e.data()))throw new HttpsError('failed-precondition','La empresa no permite contratar sucursales.');
+      if(same.docs.length)throw new HttpsError('already-exists','Ya existe una sucursal con ese código.');
+      tx.update(er,{versionSucursales:Number(e.data().versionSucursales||0)+1});
+      tx.set(ref,{empresaId,nombre,codigo,ciudad,direccion,telefono,activa:true,contrato,storageCuotaVersion:1,storageUsadoBytes:0,storageReservadoBytes:0,storageArchivos:0,fechaCreacion:FieldValue.serverTimestamp()});
+    });
+    await registrarAuditoria({solicitante,empresaId,accion:'sucursal_contratada',objetivoId:ref.id,detalle:contrato.planId});return{id:ref.id};
+  }
 
   const sucursalesRef = db.collection("sucursales");
   const [sucursalesSnap, codigoSnap] = await Promise.all([
@@ -1149,20 +1161,17 @@ exports.cambiarEstadoUsuario = onCall(CALLABLE_OPTIONS, async request => {
     );
   }
 
-  if (activo && objetivo.activo !== true) {
-    await validarCupoUsuariosEmpresa(objetivo.empresaId, solicitante);
-  }
-
   const cuentaAnterior = await auth.getUser(usuarioId);
   try {
     await auth.updateUser(usuarioId, { disabled: !activo });
-    await objetivoRef.update({
+    await require('./contratos-sucursal').guardarUsuario({db,empresaId:objetivo.empresaId,usuarioId,cambios:{
       activo,
       fechaActualizacion: FieldValue.serverTimestamp(),
       actualizadoPor: solicitante.uid
-    });
+    }});
   } catch (error) {
     await auth.updateUser(usuarioId, { disabled: cuentaAnterior.disabled }).catch(() => {});
+    if(['resource-exhausted','failed-precondition','permission-denied'].includes(error.code))throw new HttpsError(error.code,error.message);
     console.error("cambiarEstadoUsuario", error);
     throw new HttpsError("internal", "No fue posible cambiar el estado del usuario.");
   }
@@ -1198,7 +1207,7 @@ exports.actualizarSucursalUsuario = onCall(CALLABLE_OPTIONS, async request => {
   }
 
   const objetivo = usuarioSnap.data();
-  if (objetivo.rol === "super_admin" || objetivo.rol === "admin_empresa") {
+  if (objetivo.rol === "super_admin") {
     throw new HttpsError(
       "failed-precondition",
       "Este perfil administra toda la empresa y no requiere sucursal."
@@ -1228,7 +1237,7 @@ exports.actualizarSucursalUsuario = onCall(CALLABLE_OPTIONS, async request => {
     sucursalNombre = sucursalSnap.data().nombre || sucursalId;
   }
 
-  const sucursalAnteriorId = texto(objetivo.sucursalId, 100);
+  const sucursalAnteriorId = texto(objetivo.sucursalId||objetivo.sucursalFacturacionId, 100);
   if (sucursalAnteriorId === sucursalId) {
     return { ok: true, sucursalId, sinCambios: true };
   }
@@ -1242,15 +1251,16 @@ exports.actualizarSucursalUsuario = onCall(CALLABLE_OPTIONS, async request => {
   }
 
   const reactivarPorTraslado = objetivo.suspendidoPorSucursal === true;
-  await usuarioRef.update({
-    sucursalId,
+  const cuentaPrevia=reactivarPorTraslado?await auth.getUser(usuarioId):null;
+  try{
+  if(reactivarPorTraslado)await auth.updateUser(usuarioId,{disabled:false});
+  await require('./contratos-sucursal').guardarUsuario({db,empresaId:objetivo.empresaId,usuarioId,cambios:{
+    ...(objetivo.rol==='admin_empresa'?{sucursalFacturacionId:sucursalId}:{sucursalId}),
     ...(reactivarPorTraslado ? { activo: true, suspendidoPorSucursal: false } : {}),
     fechaActualizacion: FieldValue.serverTimestamp(),
     actualizadoPor: solicitante.uid
-  });
-  if (reactivarPorTraslado) {
-    await auth.updateUser(usuarioId, { disabled: false });
-  }
+  }});
+  }catch(e){if(cuentaPrevia)await auth.updateUser(usuarioId,{disabled:cuentaPrevia.disabled}).catch(()=>{});throw new HttpsError(e.code||'internal',e.message);}
 
   await registrarAuditoria({
     solicitante,
@@ -1319,21 +1329,30 @@ exports.crearEmpresaConAdministrador = onCall(CALLABLE_OPTIONS, async request =>
     db.collection("planes").doc(planId).get(),
     db.collection("configuracionGlobal").doc("sistema").get()
   ]);
-  const plan = planSnap.exists ? planSnap.data() : PLANES_FLEXIBLES_BASE[planId];
+  const baseSucursal=PLANES_FLEXIBLES_BASE[planId];
+  if(!baseSucursal)throw new HttpsError('invalid-argument','Selecciona uno de los tres planes por sucursal.');
+  const rawPlan=planSnap.data()||{};
+  const plan = baseSucursal?(rawPlan.modeloContratacion==='sucursal_v1'?{...baseSucursal,...rawPlan,modeloContratacion:'sucursal_v1',maxSucursales:1}:{...rawPlan,...baseSucursal,activo:rawPlan.activo!==false}):(planSnap.exists?rawPlan:null);
   if (!plan || plan.activo === false) {
     throw new HttpsError("failed-precondition", "El plan seleccionado no está disponible.");
   }
   const modulosContratados = normalizarModulosContratados(
-    datos.modulosContratados || plan.modulosIncluidos || []
+    plan.modeloContratacion==='sucursal_v1'?Object.keys(MODULOS_COMERCIALES):(datos.modulosContratados || plan.modulosIncluidos || [])
   );
-  const maxModulosElegibles = Math.max(1, Number(plan.maxModulosElegibles || 1));
+  const maxModulosElegibles = plan.modeloContratacion==='sucursal_v1'?Object.keys(MODULOS_COMERCIALES).length:Math.max(1, Number(plan.maxModulosElegibles || 1));
   const modulos = expandirModulosContratados(modulosContratados);
   const config = configSnap.exists ? configSnap.data() : {};
+  const esPrueba=datos.pruebaGratis===true;
+  if(esPrueba&&config.pruebaGratisHabilitada!==true)throw new HttpsError('failed-precondition','La oferta de pruebas gratuitas está deshabilitada.');
+  if(esPrueba&&planId!=='esencial')throw new HttpsError('invalid-argument','La prueba utiliza las capacidades de Esencial.');
+  const inicioPrueba=Date.now(),prueba=esPrueba?require('./prueba-gratuita').inicial(inicioPrueba,solicitante.uid):null;
   const empresaRef = db.collection("empresas").doc();
+  const inicial=plan.modeloContratacion==='sucursal_v1'?db.collection('sucursales').doc():null;
   const temporal = passwordTemporal();
   const fechaInicioSuscripcion = new Date();
   const fechaFinPrueba = new Date(fechaInicioSuscripcion);
-  fechaFinPrueba.setUTCDate(fechaFinPrueba.getUTCDate() + Math.max(0, Number(plan.diasPrueba || 0)));
+  fechaFinPrueba.setUTCDate(fechaFinPrueba.getUTCDate() + (Number(plan.diasPrueba)>0?Number(plan.diasPrueba):30));
+  if(prueba)fechaFinPrueba.setTime(prueba.finEn);
   const fechaISO = fecha => fecha.toISOString().slice(0, 10);
   let cuenta;
 
@@ -1352,13 +1371,16 @@ exports.crearEmpresaConAdministrador = onCall(CALLABLE_OPTIONS, async request =>
       colorPrimario: config.colorPrimarioPredeterminado || "#2563eb",
       colorSecundario: config.colorSecundarioPredeterminado || "#8bc34a",
       plan: planId, activa: true, estado: "activa",
+      envioCorreosProgramacion: true,
+      pruebaElegible:!esPrueba,pruebaElegibleHasta:inicioPrueba+86400000,...(prueba?{pruebaGratuita:prueba}:{}),
+      ...(inicial?{contratacionPorSucursal:true,sucursalFacturacionId:inicial.id,maxOSServicioMensuales:plan.maxOSServicioMensuales}:{}),
       suscripcion: {
-        estado: Number(plan.diasPrueba || 0) > 0 ? "prueba" : "activa",
+        estado: esPrueba?'prueba':Number(plan.diasPrueba || 0) > 0 ? "prueba" : "activa",
         modalidad: "mensual",
         medioPago: "transferencia",
         fechaInicio: fechaISO(fechaInicioSuscripcion),
         fechaVencimiento: fechaISO(fechaFinPrueba),
-        diasGracia: 5,
+        diasGracia: esPrueba?0:5,
         numeroOrdenCompra: "",
         observaciones: "",
         fechaActualizacion: fechaInicioSuscripcion.toISOString(),
@@ -1378,7 +1400,7 @@ exports.crearEmpresaConAdministrador = onCall(CALLABLE_OPTIONS, async request =>
       fechaActualizacion: FieldValue.serverTimestamp()
     });
     batch.set(db.collection("usuarios").doc(cuenta.uid), {
-      uid: cuenta.uid, empresaId: empresaRef.id, sucursalId: "",
+      uid: cuenta.uid, empresaId: empresaRef.id, sucursalId: "",...(inicial?{sucursalFacturacionId:inicial.id}:{}),
       nombre: adminNombre, apellido: adminApellido,
       nombreCompleto: `${adminNombre} ${adminApellido}`.trim(),
       correo: adminCorreo, telefono: "", cargo: "Administrador de Empresa",
@@ -1389,6 +1411,7 @@ exports.crearEmpresaConAdministrador = onCall(CALLABLE_OPTIONS, async request =>
       fechaActualizacion: FieldValue.serverTimestamp(), ultimoAcceso: null,
       permisos: permisosPorRol("admin_empresa")
     });
+    if(inicial)batch.set(inicial,{empresaId:empresaRef.id,nombre:'Sucursal principal',codigo:'PRINCIPAL',ciudad:texto(datos.ciudad,100),activa:true,contrato:esPrueba?require('./prueba-gratuita').contratoPrueba():require('./contratos-sucursal').desdePlan(planId,plan),storageCuotaVersion:1,storageUsadoBytes:0,storageReservadoBytes:0,storageArchivos:0,fechaCreacion:FieldValue.serverTimestamp(),creadoPor:solicitante.uid});
     await batch.commit();
   } catch (error) {
     if (cuenta?.uid) await auth.deleteUser(cuenta.uid).catch(() => {});
@@ -1470,122 +1493,16 @@ exports.solicitarCancelacionEmpresa = onCall(CALLABLE_OPTIONS, async request => 
   return { ok: true, fechaSolicitud: ahora.toISOString(), fechaLimiteExportacion: fechaLimite.toISOString() };
 });
 
-exports.eliminarEmpresaCompleta = onCall({
-  region: REGION,
-  timeoutSeconds: 540,
-  memory: "512MiB",
-  maxInstances: 2
-}, async request => {
-  const solicitante = await obtenerSolicitante(request);
-  exigirAutenticacionReciente(request);
-  if (solicitante.rol !== "super_admin") {
-    throw new HttpsError(
-      "permission-denied",
-      "Solo el superadministrador puede eliminar empresas."
-    );
-  }
-
-  const empresaId = texto(request.data?.empresaId, 128);
-  const confirmacion = texto(request.data?.confirmacion, 160);
-  if (!empresaId || !confirmacion) {
-    throw new HttpsError("invalid-argument", "Falta la confirmación de eliminación.");
-  }
-
-  const empresaRef = db.collection("empresas").doc(empresaId);
-  const empresaSnap = await empresaRef.get();
-  if (!empresaSnap.exists) {
-    throw new HttpsError("not-found", "La empresa ya no existe.");
-  }
-  const empresa = empresaSnap.data();
-  const nombreEmpresa = texto(empresa.nombre, 160);
-  if (confirmacion !== nombreEmpresa) {
-    throw new HttpsError(
-      "failed-precondition",
-      "El nombre ingresado no coincide con la empresa."
-    );
-  }
-  const fechaLimite = Date.parse(empresa.cancelacion?.fechaLimiteExportacion || "");
-  const estadosEliminables = ["cancelacion_solicitada", "periodo_exportacion", "pendiente_eliminacion", "cancelada"];
-  if (!estadosEliminables.includes(empresa.suscripcion?.estado) ||
-      !empresa.cancelacion?.eliminacionManual || !Number.isFinite(fechaLimite)) {
-    throw new HttpsError(
-      "failed-precondition",
-      "Primero debe registrarse la cancelación y el periodo de exportación de la empresa."
-    );
-  }
-  if (fechaLimite > Date.now()) {
-    throw new HttpsError(
-      "failed-precondition",
-      `La empresa puede eliminarse manualmente después del ${new Date(fechaLimite).toLocaleDateString("es-CL")}.`
-    );
-  }
-
-  const colecciones = [
-    "usuarios",
-    "sucursales",
-    "clientes",
-    "equipos",
-    "ots",
-    "otsResumen",
-    "otsPapelera",
-    "plantillasMantenimiento",
-    "inventarioItems",
-    "inventarioServicio",
-    "inventarioServicioMovimientos", "inventarioTaller", "inventarioTallerMovimientos",
-    "inventarioConfiguraciones",
-    "programaciones",
-    "programacionSemanas",
-    "programacionPublicadaUsuarios",
-    "programacionHistorial",
-    "programacionAusencias",
-    "programacionConfirmaciones",
-    "sheqContratos",
-    "sheqVehiculos",
-    "sheqDocumentos",
-    "logsSistema"
-  ];
-  const resultados = await Promise.all(
-    colecciones.map(nombre => documentosDeEmpresa(nombre, empresaId))
-  );
-  const asociados = Object.fromEntries(
-    colecciones.map((nombre, indice) => [nombre, resultados[indice]])
-  );
-
-  await eliminarCuentasUsuarios(asociados.usuarios);
-
-  const prefijosStorage = [
-    `empresas/${empresaId}/`,
-    `exportaciones/${empresaId}/`,
-    ...[...asociados.ots, ...asociados.otsPapelera].map(ot => `ots/${ot.id}/`)
-  ];
-  for (const prefix of prefijosStorage) {
-    await bucket.deleteFiles({ prefix, force: true });
-  }
-
-  for (const nombre of colecciones) {
-    await eliminarDocumentosRecursivamente(asociados[nombre]);
-  }
-  await db.recursiveDelete(empresaRef);
-
-  await registrarAuditoria({
-    solicitante,
-    empresaId,
-    accion: "empresa_eliminada",
-    objetivoId: empresaId,
-    detalle: nombreEmpresa
-  });
-
-  return {
-    ok: true,
-    empresaId,
-    eliminados: {
-      usuarios: asociados.usuarios.length,
-      sucursales: asociados.sucursales.length,
-      clientes: asociados.clientes.length,
-      equipos: asociados.equipos.length,
-      ots: asociados.ots.length
-    }
-  };
+exports.eliminarEmpresaCompleta = onCall({region:REGION,timeoutSeconds:540,memory:'512MiB',maxInstances:1},async request=>{
+ const solicitante=await obtenerSolicitante(request,true);exigirAutenticacionReciente(request);
+ if(solicitante.rol!=='super_admin')throw new HttpsError('permission-denied','Solo Super Admin elimina empresas y respaldos.');
+ const nombre=process.env.RESPALDOS_EMPRESA_BUCKET;
+ if(!nombre)throw new HttpsError('failed-precondition','Falta configurar el destino privado de respaldos. No se eliminó información.');
+ try{
+  const resultado=await require('./eliminacion-empresa-total').eliminar({db,origen:bucket,respaldos:getStorage().bucket(nombre),empresaId:texto(request.data?.empresaId,128),confirmacion:texto(request.data?.confirmacion,160),aceptaRespaldos:request.data?.aceptaRespaldos,aceptaBorradoReversible:request.data?.aceptaBorradoReversible===true,inmediata:request.data?.inmediata===true,confirmacionInmediata:texto(request.data?.confirmacionInmediata,240),uid:solicitante.uid,documentosDeEmpresa,eliminarCuentas:eliminarCuentasUsuarios});
+  if(resultado.ok&&!resultado.repetido)await registrarAuditoria({solicitante,empresaId:resultado.empresaId,accion:'empresa_y_respaldos_eliminados',objetivoId:resultado.empresaId,detalle:'Retirada de datos operativos y copias por empresa verificada.'});
+  return resultado;
+ }catch(e){if(['invalid-argument','not-found','failed-precondition','aborted'].includes(e.code))throw new HttpsError(e.code,e.message);console.error('eliminarEmpresaCompleta',e.code||e.name);throw new HttpsError('internal','La eliminación no terminó. Se conserva el bloqueo y puede reintentarse; no se ha marcado como completa.');}
 });
 
 exports.generarExportacionEmpresa = onCall({
@@ -1816,7 +1733,19 @@ exports.publicarProgramacion = onCall(CALLABLE_OPTIONS, async request => {
       .filter(item => item.data().semanaInicio === semanaInicio)
       .forEach(item => lote.delete(item.ref));
   }
-  const correosActivos = empresaSnap.data().envioCorreosProgramacion === true;
+  const correosActivos = empresaSnap.data().envioCorreosProgramacion === true && require("./correos-programacion").habilitado(process.env);
+  let identidadCorreo = null;
+  if (correosActivos) {
+    const servicioCorreo = require("./correos-programacion");
+    servicioCorreo.configuracion(process.env);
+    const cuenta = await auth.getUser(solicitante.uid);
+    if (cuenta.disabled) throw new HttpsError("failed-precondition", "La cuenta del Planificador no está disponible.");
+    try {
+      identidadCorreo = servicioCorreo.identidad({ empresa: empresaSnap.data(), planificador: solicitante, emailAutenticado: cuenta.email });
+    } catch (error) {
+      throw new HttpsError("failed-precondition", error.message);
+    }
+  }
   let enCola = 0;
   let destinatariosPotenciales = 0;
   let sinCorreo = 0;
@@ -1832,7 +1761,7 @@ exports.publicarProgramacion = onCall(CALLABLE_OPTIONS, async request => {
       ? `Programación semanal · ${semanaInicio}`
       : `Cambio en tu programación · ${semanaInicio}`;
     const asunto = estaDeEmergencia ? `Turno de emergencia · ${asuntoBase}` : asuntoBase;
-    const contenido = cambiosUsuario.map(cambio => {
+    const contenido = require("./correos-programacion").ordenarCambios(cambiosUsuario).map(cambio => {
       const asignacion = cambio.actual || cambio.anterior;
       return detalleProgramacionHtml(asignacion, cambio.accion, companerosProgramacion(asignacion, usuarioId, usuarios));
     }).join("");
@@ -1843,11 +1772,12 @@ exports.publicarProgramacion = onCall(CALLABLE_OPTIONS, async request => {
         : "";
     const referencia = db.collection("mail").doc();
     lote.set(referencia, {
+      ...identidadCorreo,
       to: correo,
       message: {
         subject: asunto,
         html: `<div style="font-family:Arial,sans-serif;color:#17324a"><div style="padding:18px 20px;border-radius:12px 12px 0 0;background:${estaDeEmergencia ? "#51380d" : "#0b1d33"};color:#fff"><h2 style="margin:0">${escaparHtml(empresaSnap.data().nombre || "Vectaria")}</h2>${estaDeEmergencia ? '<p style="margin:8px 0 0;color:#ffd987;font-weight:bold">TURNO DE EMERGENCIA</p>' : ""}</div><p>Hola ${escaparHtml(perfil?.nombreCompleto || perfil?.nombre || "")},</p><p>${primeraPublicacion ? "Esta es tu programación completa para la semana." : "Se realizaron cambios que afectan tu programación."}</p>${avisoEmergencia}${contenido}<p>Revisa el sistema para consultar la programación vigente.</p></div>`,
-        text: `${estaDeEmergencia ? "TURNO DE EMERGENCIA. " : cambioTurnoEmergencia ? "Tu turno de emergencia fue actualizado. " : ""}${primeraPublicacion ? "Programación semanal" : "Cambios de programación"} desde ${semanaInicio}. Ingresa al sistema para ver el detalle.`
+        text: `${estaDeEmergencia ? "TURNO DE EMERGENCIA. " : cambioTurnoEmergencia ? "Tu turno de emergencia fue actualizado. " : ""}${primeraPublicacion ? "Programación semanal" : "Cambios de programación"} desde ${semanaInicio}. Ingresa a https://app.vectaria.cl para ver el detalle. Las respuestas a este correo llegarán al Planificador.`
       },
       empresaId, sucursalId, semanaInicio, usuarioId,
       tipo: primeraPublicacion ? "programacion_completa" : "cambio_programacion",
@@ -1891,6 +1821,20 @@ exports.publicarProgramacion = onCall(CALLABLE_OPTIONS, async request => {
   return { ok: true, primeraPublicacion, cambios: cantidadCambios, modoPrueba: !correosActivos, destinatarios: enCola, destinatariosPotenciales, sinCorreo };
 });
 
+// Solo se publica el consumidor cuando existe una configuración explícita del servidor.
+// Los correos históricos no se recorren ni se reenvían al activarlo.
+if (require("./correos-programacion").habilitado(process.env)) {
+  const smtpPassword = require("firebase-functions/params").defineSecret("VECTARIA_SMTP_PASSWORD");
+  exports.enviarCorreoProgramacion = onDocumentCreated({
+    document: "mail/{correoId}", region: REGION, maxInstances: 1, concurrency: 1,
+    memory: "256MiB", timeoutSeconds: 120, retry: false, secrets: [smtpPassword]
+  }, async event => {
+    const servicio = require("./correos-programacion");
+    await servicio.procesar({ db, auth, id: event.params.correoId, env: process.env,
+      send: mensaje => servicio.enviarSMTP({ cfg: servicio.configuracion(process.env), password: smtpPassword.value(), mensaje }) });
+  });
+}
+
 exports.limpiarExportacionesExpiradas = onSchedule({
   region: REGION,
   schedule: "every day 03:15",
@@ -1902,4 +1846,169 @@ exports.limpiarExportacionesExpiradas = onSchedule({
 }, async () => {
   const resultado = await require("./limpieza-exportaciones").limpiarExportaciones({ bucket });
   console.info("limpiarExportacionesExpiradas", resultado);
+});
+
+// Administración de respaldos: solo copias separadas; nunca cambia el destino operativo.
+exports.gestionarRespaldosSistema = onCall({
+  region: REGION, maxInstances: 1, concurrency: 4, timeoutSeconds: 120, memory: "256MiB"
+}, async request => {
+  const modulo = require("./respaldos-sistema");
+  const usuario = await obtenerSolicitante(request);
+  const datos = request.data || {};
+  const escritura = ["restaurar", "eliminar"].includes(datos.accion);
+  try {
+    modulo.autorizar(usuario, request, escritura);
+    const configuracion = JSON.parse(process.env.FIREBASE_CONFIG || "{}");
+    const projectId = getApp().options.projectId || process.env.GCLOUD_PROJECT || configuracion.projectId;
+    const api = modulo.crearApi({ token: () => getApp().options.credential.getAccessToken() });
+    const gestor = modulo.crearGestor({ db, api, projectId });
+    if (datos.accion === "consultar") return await gestor.consultar();
+    if (datos.accion === "estado") return await gestor.estado(datos.solicitudId);
+    if (datos.accion === "restaurar") return await gestor.solicitar(datos, { ...usuario, uid: request.auth.uid });
+    if (datos.accion === "eliminar") return await gestor.eliminar(datos, { ...usuario, uid: request.auth.uid });
+    throw new HttpsError("invalid-argument", "Acción de recuperación no válida.");
+  } catch (error) {
+    if (["unauthenticated", "permission-denied", "invalid-argument", "failed-precondition", "resource-exhausted", "already-exists", "not-found", "unavailable"].includes(error.code)) {
+      throw new HttpsError(error.code, error.message);
+    }
+    console.error("gestionarRespaldosSistema", error.code || error.name);
+    throw new HttpsError("internal", "No fue posible completar la consulta de respaldos. Actualiza el estado antes de volver a solicitar una recuperación.");
+  }
+});
+
+exports.gestionarPruebaGratuita = onCall({...CALLABLE_OPTIONS,maxInstances:2},async request=>{
+ const usuario=await obtenerSolicitante(request);
+ if(usuario.rol!=='super_admin')throw new HttpsError('permission-denied','Solo Super Admin administra las pruebas.');
+ if(request.data?.accion!=='consultar')exigirAutenticacionReciente(request);
+ if(request.data?.empresaId)await require('./guardia-recuperacion').exigirDisponible(db,request.data.empresaId);
+ try{return await require('./prueba-gratuita').gestionar({db,uid:usuario.uid,datos:request.data||{}});}catch(e){throw new HttpsError(['invalid-argument','not-found','failed-precondition'].includes(e.code)?e.code:'internal',e.message);}
+});
+exports.vencerPruebasGratuitas = onSchedule({region:REGION,schedule:'every 60 minutes',timeZone:'America/Santiago',maxInstances:1,timeoutSeconds:120},async()=>{
+ const ahora=Date.now(),pagina=await db.collection('empresas').where('pruebaGratuita.estado','==','activa').where('pruebaGratuita.finEn','<=',ahora).limit(100).get();
+ for(const doc of pagina.docs){if(await require('./guardia-recuperacion').bloqueada(db,doc.id))continue;await db.runTransaction(async tx=>{const s=await tx.get(doc.ref),c=require('./prueba-gratuita').vencimientoAutomatico(s.data(),ahora);if(c)tx.update(doc.ref,c);});}
+});
+
+exports.gestionarContratoSucursal = onCall({...CALLABLE_OPTIONS,maxInstances:2},async request=>{
+ const solicitante=await obtenerSolicitante(request),d=request.data||{},sid=texto(d.sucursalId,100);
+ if(!sid)throw new HttpsError('invalid-argument','Selecciona una sucursal.');
+ const ref=db.collection('sucursales').doc(sid),s=await ref.get();if(!s.exists)throw new HttpsError('not-found','Sucursal no encontrada.');
+ const b=s.data(),empresaId=b.empresaId;
+ if(solicitante.rol!=='super_admin'&&!(solicitante.empresaId===empresaId&&(solicitante.rol==='admin_empresa'||solicitante.sucursalId===sid)))throw new HttpsError('permission-denied','No puedes consultar esta sucursal.');
+ await require('./guardia-recuperacion').exigirDisponible(db,empresaId);
+ const modulo=require('./contratos-sucursal');
+ if(d.accion==='guardar'){
+  if(b.contrato?.ajustes?.precioMensualNeto===0){const empresaPrueba=await db.collection('empresas').doc(empresaId).get();if(empresaPrueba.data()?.pruebaGratuita&&empresaPrueba.data().pruebaGratuita.estado!=='convertida')throw new HttpsError('failed-precondition','Usa el panel de prueba gratuita para contratar el plan y finalizar la prueba.');}
+  if(solicitante.rol!=='super_admin')throw new HttpsError('permission-denied','Solo Super Admin modifica contratos y cupos.');
+  exigirAutenticacionReciente(request);
+  if(!texto(d.motivo,500)||texto(d.motivo,500).length<10)throw new HttpsError('invalid-argument','Indica el motivo del ajuste (al menos 10 caracteres).');
+  const plantilla=await db.collection('planes').doc(texto(d.planId,60)||'_invalido').get();
+  const baseContrato=b.contrato?.planId===d.planId&&b.contrato?.base?b.contrato.base:plantilla.data()||{};
+  let c;try{c=modulo.desdePlan(d.planId,baseContrato,d.extras||{},d.ajustes||{});}catch(e){throw new HttpsError(e.code||'invalid-argument',e.message);}
+  await db.runTransaction(async tx=>{const actual=await tx.get(ref),e=await tx.get(db.collection('empresas').doc(empresaId));
+   if(!actual.exists||actual.data().empresaId!==empresaId||!actual.data().contrato||actual.data().storageCuotaVersion!==1)throw new HttpsError('failed-precondition','Esta sucursal conserva un contrato anterior; requiere migración explícita antes de cambiar su modelo.');
+   if((actual.data().versionContrato??null)!==d.versionContrato)throw new HttpsError('failed-precondition','El contrato cambió. Abre nuevamente la ventana.');
+   if(e.data()?.activa===false||!empresaPermiteOperacion(e.data()))throw new HttpsError('failed-precondition','La empresa no permite cambios.');
+   tx.update(ref,{contrato:c,versionContrato:Number(actual.data().versionContrato||0)+1,contratoActualizadoPor:solicitante.uid,contratoActualizadoEn:Date.now()});
+   tx.set(ref.collection('historialContrato').doc(),{empresaId,sucursalId:sid,anterior:actual.data().contrato,actual:c,motivo:texto(d.motivo,500),usuarioId:solicitante.uid,fecha:Date.now()});
+  });
+ }
+ if(!['consultar','guardar'].includes(d.accion))throw new HttpsError('invalid-argument','Acción no válida.');
+ const actual=(await ref.get()).data(),periodo=modulo.mesChile(Date.now()),[consumo,users]=await Promise.all([ref.collection('consumosMensuales').doc(periodo).get(),db.collection('usuarios').where('empresaId','==',empresaId).get()]);
+ return{sucursalId:sid,empresaId,contrato:actual.contrato||null,versionContrato:actual.versionContrato??null,periodo,consumos:consumo.data()||{},usuariosActivos:users.docs.filter(u=>u.data().rol!=='super_admin'&&(u.data().activo!==false||u.data().suspendidoPorSucursal===true)&&(u.data().sucursalId||u.data().sucursalFacturacionId)===sid).length,storageUsadoBytes:Number(actual.storageUsadoBytes||0),storageReservadoBytes:Number(actual.storageReservadoBytes||0)};
+});
+
+exports.gestionarRespaldoEmpresa = onCall({region:REGION,maxInstances:1,concurrency:2,timeoutSeconds:120,memory:'1GiB'},async request=>{
+  const usuario=await obtenerSolicitante(request,true),datos=request.data||{};
+  try{
+    require('./respaldos-sistema').autorizar(usuario,request,['generar','limpiar','recuperar','continuarRecuperacion','cancelarRecuperacion','revertirRecuperacion'].includes(datos.accion));
+    const servicio=require('./respaldos-empresa-runtime').servicioRuntime();
+    if(datos.accion==='consultar')return {...await servicio.consultar(datos.empresaId),recuperacion:await require('./respaldos-empresa-runtime').recuperacionRuntime().estado(datos.empresaId)};
+    if(['recuperar','continuarRecuperacion','cancelarRecuperacion','revertirRecuperacion'].includes(datos.accion)){
+      const gestor=require('./respaldos-empresa-runtime').recuperacionRuntime();
+      if(datos.accion==='recuperar')return await gestor.solicitar(datos.empresaId,datos.solicitudId,datos,{uid:request.auth.uid});
+      if(datos.accion==='continuarRecuperacion')return await gestor.continuar(datos.empresaId,datos.solicitudId);
+      if(datos.accion==='cancelarRecuperacion')return await gestor.cancelar(datos.empresaId,datos.solicitudId);
+      if(datos.confirmacion!=='REVERTIR '+datos.empresaId)throw new HttpsError('invalid-argument','Confirma la reversión.');
+      return await gestor.revertir(datos.empresaId,datos.solicitudId);
+    }
+    if(datos.accion==='generar'){
+      if(datos.confirmacion!=='GENERAR RESPALDO'||datos.aceptaCosto!==true)throw new HttpsError('invalid-argument','Confirma la generación y su costo.');
+      return await servicio.solicitar(datos.empresaId,datos.copiaId,{...usuario,uid:request.auth.uid});
+    }
+    if(datos.accion==='continuar')return await servicio.continuar(datos.empresaId,datos.copiaId);
+    if(datos.accion==='preparar')return await servicio.preparar(datos.empresaId,datos.copiaId);
+    if(datos.accion==='limpiar')return await servicio.limpiar(datos.empresaId);
+    throw new HttpsError('invalid-argument','Acción no válida.');
+  }catch(e){
+    if(['unauthenticated','permission-denied','failed-precondition','invalid-argument','not-found','resource-exhausted','already-exists'].includes(e.code))throw new HttpsError(e.code,e.message);
+    console.error('gestionarRespaldoEmpresa',e.code||e.name);throw new HttpsError('internal','No fue posible completar la operación de respaldo.');
+  }
+});
+
+// Procesamiento por lotes; cada avance confirmado emite el siguiente paso.
+exports.procesarRespaldoEmpresa = onDocumentWritten({document:'respaldosEmpresas/{empresaId}/copias/{copiaId}',region:REGION,maxInstances:1,concurrency:1,memory:'2GiB',timeoutSeconds:540,retry:false},async event=>{
+  const before=event.data?.before.data(),after=event.data?.after.data();
+  if(after&&before?.revision!==after.revision&&['verificado','incompleto','error'].includes(after.estado)){
+    const lock=await db.collection('recuperacionesEmpresas').doc(event.params.empresaId).get();
+    if(lock.data()?.bloqueada)await require('./respaldos-empresa-runtime').recuperacionRuntime().procesar(event.params.empresaId,lock.data().solicitudId);
+  }
+  if(!after||before?.revision===after.revision||['verificado','incompleto','error','vencido'].includes(after.estado))return;
+  await require('./respaldos-empresa-runtime').servicioRuntime().procesar(event.params.empresaId,event.params.copiaId);
+});
+
+exports.procesarRecuperacionEmpresa = onDocumentWritten({document:'recuperacionesEmpresas/{empresaId}/solicitudes/{solicitudId}',region:REGION,maxInstances:1,concurrency:1,memory:'2GiB',timeoutSeconds:540,retry:false},async event=>{
+  const before=event.data?.before.data(),after=event.data?.after.data();
+  if(!after||before?.revision===after.revision||['error','completada','cancelada','revertida'].includes(after.estado)||(after.estado==='protegiendo'&&after.esperandoCopia))return;
+  await require('./respaldos-empresa-runtime').recuperacionRuntime().procesar(event.params.empresaId,event.params.solicitudId);
+});
+
+exports.continuarRecuperacionesEmpresas = onSchedule({region:REGION,schedule:'every 5 minutes',timeZone:'America/Santiago',maxInstances:1,memory:'512MiB',timeoutSeconds:540},async()=>{
+  if(process.env.RECUPERACION_EMPRESA_ACTIVA!=='true')return;
+  let cursor;
+  do {
+  let consulta=db.collection('recuperacionesEmpresas').where('bloqueada','==',true).orderBy('__name__').limit(100);
+  if(cursor)consulta=consulta.startAfter(cursor);
+  const pendientes=await consulta.get();
+  for(const d of pendientes.docs){
+    if(d.data().tipoBloqueo==='eliminacion_total')continue;
+    try{
+      const s=d.data().solicitudId,j=(await d.ref.collection('solicitudes').doc(s).get()).data();
+      if(!j||j.estado==='error'||j.leaseHasta>Date.now())continue;
+      if(j.estado==='protegiendo'){
+        const c=await db.collection('respaldosEmpresas').doc(d.id).get();
+        if(c.data()?.activa)await require('./respaldos-empresa-runtime').servicioRuntime().continuar(d.id,c.data().activa);
+      }
+      await require('./respaldos-empresa-runtime').recuperacionRuntime().continuar(d.id,s);
+    }catch(e){console.warn('continuar_recuperacion_empresa',{empresaId:d.id,code:e.code||e.name});}
+  }
+  cursor=pendientes.docs.length===100?pendientes.docs.at(-1):null;
+  }while(cursor);
+});
+
+exports.programarRespaldosEmpresas = onSchedule({region:REGION,schedule:'every 30 minutes',timeZone:'America/Santiago',maxInstances:1,memory:'512MiB',timeoutSeconds:540},async()=>{
+  // Opt-in explícito: un despliegue general no activa copias facturables por sorpresa.
+  if(process.env.RESPALDOS_EMPRESA_DIARIO!=='true')return;
+  const servicio=require('./respaldos-empresa-runtime').servicioRuntime();
+  const chile=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
+  const part=tipo=>chile.find(p=>p.type===tipo)?.value;
+  const fecha=part('year')+'-'+part('month')+'-'+part('day'),copyId='diario-'+fecha;
+  let cursor;
+  do{
+    let query=db.collection('empresas').orderBy('__name__').limit(100);if(cursor)query=query.startAfter(cursor);
+    const companies=await query.get();
+    for(const company of companies.docs){
+      if(company.data().activa===false)continue;
+      try{
+        if(await require('./guardia-recuperacion').bloqueada(db,company.id))continue;
+        const control=await db.collection('respaldosEmpresas').doc(company.id).get();
+        if(control.data()?.activa){await servicio.continuar(company.id,control.data().activa);continue;}
+        if(Number(part('hour'))<3)continue;
+        const exists=await db.collection('respaldosEmpresas').doc(company.id).collection('copias').doc(copyId).get();
+        if(exists.exists){if(control.data()?.limpiezaPendiente)await servicio.limpiar(company.id);continue;}
+        await servicio.limpiar(company.id);
+        await servicio.solicitar(company.id,copyId,{uid:'sistema'},'diario');
+      }catch(e){console.warn('respaldo_empresa_programado',{empresaId:company.id,code:e.code||e.name});}
+    }
+    cursor=companies.docs.length===100?companies.docs.at(-1):null;
+  }while(cursor);
 });

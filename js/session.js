@@ -117,12 +117,13 @@ export async function cerrarSesion(motivo = "manual") {
 }
 
 
-export async function reautenticarAccionCritica(descripcion = "realizar esta operación") {
+export async function reautenticarAccionCritica(descripcion = "realizar esta operación", minutos = 15) {
   const firebaseUser = auth.currentUser;
   if (!firebaseUser?.email) throw new Error("No existe una sesión válida para confirmar tu identidad.");
   const token = await firebaseUser.getIdTokenResult();
   const autenticadoEn = Number(token.claims?.auth_time || 0) * 1000;
-  if (Date.now() - autenticadoEn < 15 * 60 * 1000) return true;
+  const vigencia = Number.isFinite(minutos) ? Math.max(0, Math.min(15, minutos)) : 15;
+  if (Date.now() - autenticadoEn < vigencia * 60 * 1000) return true;
 
   const password = window.OverTrackUI?.solicitarTexto
     ? await window.OverTrackUI.solicitarTexto({
@@ -313,7 +314,16 @@ function empresaEnPeriodoDeSalida(empresa = {}) {
 
 async function aplicarRestriccionCancelacion(usuario) {
   if (!usuario.empresaId || usuario.rol === "super_admin") return false;
-  const empresaSnap = await leerEmpresaInicial(usuario.empresaId);
+  const [recuperacion, empresaSnap] = await Promise.all([
+    getDoc(doc(db, "recuperacionesEmpresas", usuario.empresaId)),
+    leerEmpresaInicial(usuario.empresaId)
+  ]);
+  if (recuperacion.data()?.bloqueada === true) {
+    alert("Tu empresa está en mantenimiento por recuperación de información. Vuelve a ingresar cuando el Super Admin confirme que finalizó.");
+    await cerrarSesion();
+    return true;
+  }
+  if(empresaSnap.exists())import('./prueba-gratuita.js?v=20261215-1').then(m=>m.mostrarAvisoPrueba(empresaSnap.data())).catch(console.warn);
   if (!empresaSnap.exists() || !empresaEnPeriodoDeSalida(empresaSnap.data())) return false;
 
   if (usuario.rol !== "admin_empresa") {
@@ -375,6 +385,7 @@ onAuthStateChanged(auth, async firebaseUser => {
       rol: perfil.rol,
       empresaId: perfil.empresaId || "",
       sucursalId: perfil.sucursalId || "",
+      sucursalFacturacionId:perfil.sucursalFacturacionId||'',
       activo: perfil.activo === true,
       debeCambiarPassword: perfil.debeCambiarPassword === true
     };
@@ -408,7 +419,9 @@ onAuthStateChanged(auth, async firebaseUser => {
       // La recarga obliga a ejecutar nuevamente protegerPagina
       // con el rol y empresa verificados en Firestore.
       window.location.reload();
+      return;
     }
+    import('./contrato-sucursal.js?v=20261214-1').then(m=>m.montarIndicadorContrato(usuarioVerificado)).catch(e=>console.warn('No fue posible consultar los cupos de la sucursal:',e.code||e.message));
   } catch (error) {
     console.error(
       "No fue posible verificar la sesión:",

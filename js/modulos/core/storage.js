@@ -100,6 +100,7 @@ async function validarCuotaAntesDeSubir(file, otId, contexto = null) {
     const empresaSnap = await getDoc(doc(db, "empresas", empresaId));
     if (!empresaSnap.exists()) throw new Error("No se encontró la empresa de la OT.");
     const empresa = empresaSnap.data();
+    if(empresa.contratacionPorSucursal)return; // El servidor reserva bytes en la sucursal de esta OT.
     const resultado = evaluarCuotaStorage({
         usadoBytes: Number(empresa.storageUsadoBytes || 0) + Number(empresa.storageReservadoBytes || 0),
         maxStorageGB: empresa.maxStorageGB,

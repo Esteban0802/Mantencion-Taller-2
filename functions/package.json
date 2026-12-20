@@ -6,7 +6,7 @@
     "node": "22"
   },
   "scripts": {
-    "check": "node --check index.js && node --check flujo-libre.js && node --check operacion-libre.js && node --check planificacion-libre.js && node --check plantilla-libre.js && node --check desglose-storage.js && node --check papelera-ot.js && node --check comentarios-ot.js && node --check respuesta-observacion.js && node --check evidencias-ot.js && node --check archivos-ot.js && node --check cuota-storage.js && node --check archivos-empresa.js && node --check inventario-servicio.js && node --check inventario-servicio-cierre.js && node --check inventario-taller.js && node --check inventario-correcciones.js && node --check limpieza-exportaciones.js",
+    "check": "node --check index.js && node --check flujo-libre.js && node --check operacion-libre.js && node --check planificacion-libre.js && node --check plantilla-libre.js && node --check desglose-storage.js && node --check papelera-ot.js && node --check comentarios-ot.js && node --check respuesta-observacion.js && node --check evidencias-ot.js && node --check archivos-ot.js && node --check cuota-storage.js && node --check archivos-empresa.js && node --check inventario-servicio.js && node --check inventario-servicio-cierre.js && node --check inventario-taller.js && node --check inventario-correcciones.js && node --check limpieza-exportaciones.js && node --check respaldos-sistema.js && node --check respaldo-empresa-formato.js && node --check respaldo-empresa-fuente.js && node --check respaldo-empresa-almacen.js && node --check respaldos-empresa.js && node --check respaldos-empresa-runtime.js && node --check guardia-recuperacion.js && node --check recuperacion-empresa.js && node --check recuperacion-empresa-plan.js && node --check recuperacion-empresa-destino.js && node --check contratos-sucursal.js && node --check prueba-gratuita.js && node --check eliminacion-empresa-total.js && node --check correos-programacion.js && node --check firmas-correo.js",
     "serve": "firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions"
   },
@@ -15,6 +15,7 @@
     "archiver": "^8.0.0",
     "firebase-admin": "^14.5.0",
     "firebase-functions": "^7.4.0",
+    "nodemailer": "10.6.7",
     "pdfkit": "^0.20.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }

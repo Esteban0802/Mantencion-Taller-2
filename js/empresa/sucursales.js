@@ -159,6 +159,7 @@ function renderTablaSucursales() {
 
 window.abrirWizardSucursal = function () {
   const empresa = window.empresaActualAdmin;
+  if(empresa?.contratacionPorSucursal){alert('Cada sucursal tiene su propio contrato. Solicita el alta al Super Admin.');return;}
   const maxSucursales = Number(empresa?.maxSucursales || 0);
 
   if (maxSucursales && sucursalesEmpresa.length >= maxSucursales) {

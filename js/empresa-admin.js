@@ -7,7 +7,7 @@ import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { renderVistaUsuariosEmpresa } from "./empresa/usuarios.js?v=20261202-3";
 import { renderVistaSucursalesEmpresa } from "./empresa/sucursales.js?v=20261028-1";
 import { app, db } from "./firebase-config.js";
-import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261215-prueba1";
 import { aplicarModulosEnInterfaz, moduloActivo, obtenerModulosEmpresa} from "./modulos.js?v=20261018-2";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "./storage-quota.js";
 import { validarFirmaArchivo } from "./file-validation.js?v=20261202-2";
@@ -652,17 +652,17 @@ function renderVistaDashboardEmpresa() {
 
       <div class="dato-box">
         <span>Máx. usuarios</span>
-        <strong>${escaparHtml(empresaActual.maxUsuarios || "-")}</strong>
+        <strong>${empresaActual.contratacionPorSucursal?'Según contrato de cada sucursal':escaparHtml(empresaActual.maxUsuarios || "-")}</strong>
       </div>
 
       <div class="dato-box">
         <span>Máx. sucursales</span>
-        <strong>${escaparHtml(empresaActual.maxSucursales || "-")}</strong>
+        <strong>${empresaActual.contratacionPorSucursal?'Contratación independiente':escaparHtml(empresaActual.maxSucursales || "-")}</strong>
       </div>
 
       <div class="dato-box">
         <span>Storage</span>
-        <strong>${escaparHtml(empresaActual.maxStorageGB || "-")} GB</strong>
+        <strong>${empresaActual.contratacionPorSucursal?'Según contrato de cada sucursal':escaparHtml(empresaActual.maxStorageGB || "-")+' GB'}</strong>
       </div>
 
     </div>
@@ -1219,9 +1219,9 @@ function renderVistaConfiguracionEmpresa() {
         <h3>Plan y límites</h3>
         <div class="config-summary-grid">
           <div><span>Plan</span><strong>${escaparHtml(empresaActual.plan || "-")}</strong></div>
-          <div><span>Usuarios</span><strong>${escaparHtml(empresaActual.maxUsuarios || "-")}</strong></div>
-          <div><span>Sucursales</span><strong>${escaparHtml(empresaActual.maxSucursales || "-")}</strong></div>
-          <div><span>Storage contratado</span><strong>${escaparHtml(empresaActual.maxStorageGB || "-")} GB</strong></div>
+          <div><span>Usuarios</span><strong>${empresaActual.contratacionPorSucursal?'Por sucursal':escaparHtml(empresaActual.maxUsuarios || "-")}</strong></div>
+          <div><span>Sucursales</span><strong>${empresaActual.contratacionPorSucursal?'Contrato independiente':escaparHtml(empresaActual.maxSucursales || "-")}</strong></div>
+          <div><span>Storage contratado</span><strong>${empresaActual.contratacionPorSucursal?'Por sucursal':escaparHtml(empresaActual.maxStorageGB || "-")+' GB'}</strong></div>
           <div><span>Storage utilizado</span><strong data-storage-resumen="usado">${empresaActual.storageCuotaVersion === 1 ? formatearAlmacenamiento(storageUsadoBytes) : "Pendiente de medir"}</strong></div>
           <div><span>Archivos</span><strong data-storage-resumen="archivos">${Number(empresaActual.storageArchivos || 0)}</strong></div>
         </div>
@@ -1338,8 +1338,8 @@ function validarImagenInforme(archivo, maxMB, nombreCampo) {
 async function subirImagenInforme(archivo, nombreBase) {
   await validarFirmaArchivo(archivo, archivo.type);
   const resultadoCuota = evaluarCuotaStorage({
-    usadoBytes: empresaActual.storageUsadoBytes,
-    maxStorageGB: empresaActual.maxStorageGB,
+    usadoBytes: empresaActual.contratacionPorSucursal?0:empresaActual.storageUsadoBytes,
+    maxStorageGB: empresaActual.contratacionPorSucursal?0:empresaActual.maxStorageGB,
     nuevoBytes: archivo.size
   });
   const mensajeCuota = mensajeCuotaStorage(resultadoCuota);

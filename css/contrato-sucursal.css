@@ -1,0 +1,14 @@
+.contrato-sucursal-dialog {box-shadow:0 30px 90px #06192a55;overflow:hidden}
+.contrato-sucursal-dialog::backdrop {background:#091f358c;backdrop-filter:blur(5px)}
+.contrato-sucursal-dialog>.vectaria-modal-header {display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px;background:linear-gradient(110deg,#0a2339,#123a56);border-bottom:2px solid #159aff;color:white}
+.contrato-sucursal-dialog form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.contrato-sucursal-dialog form :is(h4,p,button[type=submit]) {grid-column:1/-1;margin:0}
+.contrato-sucursal-dialog label {display:flex;flex-direction:column;gap:7px;font-size:13px;font-weight:600;min-width:0}
+.contrato-sucursal-dialog :is(input,select,textarea) {box-sizing:border-box;width:100%;padding:12px;border:1px solid #bfd4e8;border-radius:10px;background:white;color:#16354f;font:inherit}
+.contrato-sucursal-dialog :is(input,select,textarea):focus-visible {outline:2px solid #1689fa;outline-offset:2px}
+.contrato-sucursal-dialog [role=alert] {color:#b42338}
+.contrato-sucursal-dialog [hidden] {display:none!important}
+.contrato-sucursal-dialog [data-aceptacion] {flex-direction:row;align-items:flex-start}
+.contrato-sucursal-dialog input[type=checkbox] {width:auto;flex:none;margin-top:3px}
+.contrato-sucursal-dialog li {padding:7px 0}
+@media(max-width:600px) {.contrato-sucursal-dialog form {grid-template-columns:1fr}.contrato-sucursal-dialog>.vectaria-modal-header {padding:18px}}

@@ -1,4 +1,4 @@
-import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261215-prueba1";
 import { db } from "./firebase-config.js";
 import { obtenerModulosEmpresa, moduloActivo } from "./modulos.js?v=20261018-2";
 import { coincideTextoOT, crearBusquedaOT } from "./ordenes-consulta.js";

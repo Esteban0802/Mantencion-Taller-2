@@ -15,6 +15,7 @@ const firebaseCli = resolve(
 const configDirectory = resolve(projectRoot, "tmp", "firebase-cli-config");
 
 const targets = {
+  contratos: {emulators:'firestore',command:'node --test tests/contratos-sucursal-emulador.test.mjs tests/eliminacion-empresa-emulador.test.mjs'},
   rules: {
     emulators: "firestore,storage",
     command: "node --test tests/security-rules.test.mjs",

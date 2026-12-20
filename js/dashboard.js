@@ -1,6 +1,6 @@
 import { esFlujoLibre, progresoLibre } from "./flujo-libre-modelo.js?v=20261101-1";
 import { escaparHtml } from "./html-seguro.js";
-import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261215-prueba1";
 
 import {
   obtenerModulosEmpresa,

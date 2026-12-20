@@ -1,7 +1,7 @@
 import { urlSegura } from "./html-seguro.js";
 import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { db, storage } from "./firebase-config.js";
-import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261215-prueba1";
 import { moduloActivo } from "./modulos.js?v=20261018-2";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "./storage-quota.js";
 import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js";
@@ -478,7 +478,7 @@ async function subirEvidencias(fila, archivosSeleccionados) {
   const archivosPreparados = [];
   for (const archivo of archivos) archivosPreparados.push(await optimizarFotoParaCarga(archivo));
   const totalNuevo = archivosPreparados.reduce((total, resultado) => total + resultado.archivo.size, 0);
-  const cuota = evaluarCuotaStorage({ usadoBytes: empresa?.storageUsadoBytes || 0, maxStorageGB: empresa?.maxStorageGB, nuevoBytes: totalNuevo });
+  const cuota = evaluarCuotaStorage({ usadoBytes: empresa?.contratacionPorSucursal?0:empresa?.storageUsadoBytes || 0, maxStorageGB: empresa?.contratacionPorSucursal?0:empresa?.maxStorageGB, nuevoBytes: totalNuevo });
   if (!cuota.permitido) throw new Error(mensajeCuotaStorage(cuota));
   if (cuota.nivel !== "normal") {
     const continuar = await window.OverTrackUI.confirmarAccion({ titulo: "Almacenamiento próximo al límite", mensaje: mensajeCuotaStorage(cuota), tipo: "advertencia", textoConfirmar: "Continuar", textoCancelar: "Cancelar" });

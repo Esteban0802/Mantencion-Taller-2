@@ -17,7 +17,7 @@ import {
   getFunctions,
   httpsCallable
 } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-functions.js";
-import { reautenticarAccionCritica } from "../session.js?v=20261104-1";
+import { reautenticarAccionCritica } from "../session.js?v=20261215-prueba1";
 
 const functions = getFunctions(app, "us-central1");
 const crearUsuarioEmpresaSeguro = httpsCallable(functions, "crearUsuarioEmpresa");
@@ -762,7 +762,7 @@ window.abrirWizardUsuario = async function () {
         render: () => `
           <label for="wizSucursalUsuario">Sucursal</label>
           <select id="wizSucursalUsuario">
-            ${usuarioActivo?.rol !== "admin_sucursal"
+            ${usuarioActivo?.rol !== "admin_sucursal"&&!window.empresaActualAdmin?.contratacionPorSucursal
               ? `<option value="">Sin sucursal asignada</option>`
               : ""}
             ${sucursalesEmpresa.map(sucursal => `
@@ -771,6 +771,7 @@ window.abrirWizardUsuario = async function () {
               </option>
             `).join("")}
           </select>
+          <p>En contratos por sucursal debes seleccionar dónde se contabiliza la cuenta. Un Administrador de Empresa mantiene su acceso general.</p>
         `,
         collect: contenido => ({
           sucursalId: contenido.querySelector("#wizSucursalUsuario").value

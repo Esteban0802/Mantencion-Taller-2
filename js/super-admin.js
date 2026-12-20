@@ -1,5 +1,9 @@
+import {abrirPrueba,ofertaPrueba} from './prueba-gratuita.js?v=20261215-1';
 import { argumentoHtml } from "./html-seguro.js";
-import { protegerPagina, cerrarSesion, reautenticarAccionCritica } from "./session.js?v=20261104-1";
+import {abrirContratoSucursal,abrirAltaSucursal} from './contrato-sucursal.js?v=20261214-1';
+import { montarRespaldosSistema } from "./super-admin-respaldos.js?v=20261212-1";
+import { abrirRespaldosEmpresa } from "./super-admin-respaldos-empresa.js?v=20261213-1";
+import { protegerPagina, cerrarSesion, reautenticarAccionCritica } from "./session.js?v=20261215-prueba1";
 import { abrirWizard } from "./components/wizard.js?v=20261028-1";
 import {
   MODULOS_COMERCIALES,
@@ -8,7 +12,7 @@ import {
   inferirModulosContratados,
   normalizarModulosContratados,
   validarSeleccionModulos
-} from "./planes-flexibles.js?v=20261018-3";
+} from "./planes-flexibles.js?v=20261214-1";
 
 import { app, db } from "./firebase-config.js";
 
@@ -48,9 +52,24 @@ if (!usuarioActivo) throw new Error("Acceso no autorizado");
 let empresas = [];
 let usuarios = [];
 let sucursales = [];
-let ots = [];
 let planes = [];
 let vistaActual = "dashboard";
+let desmontarRespaldos = null;
+window.verRespaldosEmpresa = function(empresaId) {
+  const empresa=empresas.find(e=>e.id===empresaId);if(!empresa)return;
+  const gestionar=httpsCallable(functions,'gestionarRespaldoEmpresa',{timeout:120000});
+  abrirRespaldosEmpresa({empresaId,nombre:empresa.nombre||'Empresa',invocar:async datos=>(await gestionar(datos)).data,reautenticar:descripcion=>reautenticarAccionCritica(descripcion,5)});
+};
+
+function renderVistaRespaldos() {
+  cabecera("Respaldos y recuperación", "Administración de las copias de la base de datos del sistema.");
+  const gestionar = httpsCallable(functions, "gestionarRespaldosSistema", { timeout: 120000 });
+  desmontarRespaldos = montarRespaldosSistema({
+    contenedor: document.getElementById("contenidoVista"),
+    invocar: async datos => (await gestionar(datos)).data,
+    reautenticar: descripcion=>reautenticarAccionCritica(descripcion,5)
+  });
+}
 
 const CONFIGURACION_BASE = {
   nombrePlataforma: "Vectaria",
@@ -147,7 +166,7 @@ function crearPlanBase(id, nombre, descripcion, maxUsuarios, maxSucursales, maxS
 const PLANES_BASE = PLANES_FLEXIBLES_BASE.map(plan => ({
   ...plan,
   moneda: "CLP",
-  diasPrueba: 14,
+  diasPrueba: plan.diasPrueba,
   activo: true,
   modulos: expandirModulosContratados(plan.modulosIncluidos)
 }));
@@ -163,8 +182,9 @@ function normalizarPlanId(planId) {
 
 function normalizarPlan(plan) {
   const base = PLANES_BASE.find(item => item.id === plan?.id) || PLANES_BASE[0];
+  if(base.modeloContratacion==='sucursal_v1'&&base.id===plan?.id&&!plan.modeloContratacion)plan={...plan,...base,activo:plan.activo!==false};
   const modulosIncluidos = normalizarModulosContratados(
-    plan?.modulosIncluidos || inferirModulosContratados(plan?.modulos || base.modulos)
+    plan?.modeloContratacion==='sucursal_v1'?MODULOS_COMERCIALES.map(m=>m.key):(plan?.modulosIncluidos || inferirModulosContratados(plan?.modulos || base.modulos))
   );
   const maxModulosElegibles = Math.max(1, Math.min(
     MODULOS_COMERCIALES.length,
@@ -177,9 +197,10 @@ function normalizarPlan(plan) {
     nombre: plan?.nombre || base.nombre,
     maxUsuarios: Math.max(1, Number(plan?.maxUsuarios ?? base.maxUsuarios)),
     maxOTMensuales: Math.max(1, Number(plan?.maxOTMensuales ?? base.maxOTMensuales)),
-    maxSucursales: Math.max(1, Number(plan?.maxSucursales ?? base.maxSucursales)),
+    maxOSServicioMensuales:Math.max(0,Number(plan?.maxOSServicioMensuales??base.maxOSServicioMensuales??100)),
+    maxSucursales: plan?.modeloContratacion==='sucursal_v1'?1:Math.max(1, Number(plan?.maxSucursales ?? base.maxSucursales)),
     maxStorageGB: Math.max(1, Number(plan?.maxStorageGB ?? base.maxStorageGB)),
-    maxModulosElegibles,
+    maxModulosElegibles:plan?.modeloContratacion==='sucursal_v1'?MODULOS_COMERCIALES.length:maxModulosElegibles,
     precioMensualNeto: Math.max(0, Math.round(Number(plan?.precioMensualNeto ?? base.precioMensualNeto))),
     precioAnualNeto: Math.max(0, Math.round(Number(plan?.precioAnualNeto ?? base.precioAnualNeto))),
     moneda: plan?.moneda === "USD" ? "USD" : "CLP",
@@ -201,6 +222,7 @@ function formatearPrecioPlan(valor, moneda = "CLP") {
 }
 
 const ESTADOS_SUSCRIPCION = [
+  { id: "prueba_finalizada", nombre: "Prueba finalizada · solo consulta" },
   { id: "prueba", nombre: "En prueba" },
   { id: "activa", nombre: "Activa" },
   { id: "por_vencer", nombre: "Por vencer" },
@@ -385,13 +407,15 @@ window.abrirModalEmpresa = function () {
         render: () => `
           <label for="wizEmpresaPlan">Plan</label>
           <select id="wizEmpresaPlan">
-            ${obtenerPlanesDisponibles().filter(plan => plan.activo).map(plan =>
+            <option value="prueba_gratis" ${configuracionSistema.pruebaGratisHabilitada===true?'':'disabled'}>Prueba gratuita · 30 días · capacidad Esencial</option>
+            ${obtenerPlanesDisponibles().filter(plan => plan.activo&&PLANES_BASE.some(p=>p.id===plan.id)).map(plan =>
               `<option value="${escaparHtml(plan.id)}" ${plan.id === normalizarPlanId(configuracionSistema.planPredeterminado) ? "selected" : ""}>${escaparHtml(plan.nombre)}</option>`
             ).join("")}
           </select>
         `,
         collect: () => ({
-          plan: document.getElementById("wizEmpresaPlan").value
+          plan: document.getElementById('wizEmpresaPlan').value==='prueba_gratis'?'esencial':document.getElementById('wizEmpresaPlan').value,
+          pruebaGratis:document.getElementById('wizEmpresaPlan').value==='prueba_gratis'
         })
       },
       {
@@ -405,11 +429,11 @@ window.abrirModalEmpresa = function () {
               plan.modulosIncluidos.includes(modulo.key)
             )).join("")}
           </div>
-          <p class="wizard-helper">Referencia del plan: ${plan.maxModulosElegibles} módulo(s). Puedes seleccionar libremente más o menos módulos; se mostrará solo una advertencia.</p>
+          <p class="wizard-helper">Todos los módulos están incluidos en estos planes. Los permisos de cada rol se mantienen.</p>
         `;},
         collect: datos => {
           const plan = obtenerPlan(datos.plan);
-          const modulosContratados = obtenerModulosSeleccionados();
+          const modulosContratados = plan.modeloContratacion==='sucursal_v1'?MODULOS_COMERCIALES.map(m=>m.key):obtenerModulosSeleccionados();
           const validacion = validarSeleccionModulos(modulosContratados, plan.maxModulosElegibles);
           if (validacion.excedeReferencia) {
             window.OverTrackUI.mostrarMensaje({
@@ -465,7 +489,8 @@ window.abrirModalEmpresa = function () {
 
           <p><strong>Empresa:</strong> ${datos.nombre}</p>
           <p><strong>RUT:</strong> ${datos.rut}</p>
-          <p><strong>Plan:</strong> ${datos.plan}</p>
+          <p><strong>Modalidad:</strong> ${datos.pruebaGratis?'Prueba gratuita de 30 días · $0 · capacidad Esencial':datos.plan}</p>
+          <p>Se creará una sucursal principal con su contrato independiente. Las otras sucursales se contratan por separado. Esta acción no cobra automáticamente ni inicia un piloto pagado.</p>
           <p><strong>Administrador:</strong> ${datos.adminNombre} ${datos.adminApellido || ""}</p>
           <p><strong>Correo de acceso:</strong> ${datos.adminCorreo}</p>
 
@@ -516,24 +541,6 @@ async function crearEmpresaCompletaDesdeWizard(datos) {
   try {
     const respuesta = await crearEmpresaConAdministradorSegura(datos);
     const { empresaId, passwordTemporal } = respuesta.data;
-    const planSeleccionado = obtenerPlan(datos.plan);
-    const inicioPrueba = new Date();
-    const finPrueba = new Date(inicioPrueba);
-    finPrueba.setDate(finPrueba.getDate() + Math.max(0, Number(planSeleccionado.diasPrueba || 0)));
-    await setDoc(doc(db, "empresas", empresaId), {
-      suscripcion: {
-        estado: planSeleccionado.diasPrueba > 0 ? "prueba" : "activa",
-        modalidad: "mensual",
-        medioPago: "transferencia",
-        fechaInicio: inicioPrueba.toISOString().slice(0, 10),
-        fechaVencimiento: finPrueba.toISOString().slice(0, 10),
-        diasGracia: 5,
-        numeroOrdenCompra: "",
-        observaciones: "",
-        fechaActualizacion: inicioPrueba.toISOString(),
-        actualizadoPor: usuarioActivo.uid
-      }
-    }, { merge: true });
     await cargarEmpresas();
     mostrarResultadoCreacionEmpresa({
       empresaId,
@@ -706,6 +713,7 @@ async function crearEmpresaDesdeWizard(datos) {
       colorSecundario: "#f97316",
 
       plan: datos.plan,
+      envioCorreosProgramacion: true,
 
       activa: true,
 
@@ -778,10 +786,10 @@ function contenidoEmpresas(limite = 0) {
         <div class="empresa-meta">
           <span>RUT: ${escaparHtml(emp.rut || "-")}</span>
           <span>Plan: ${escaparHtml(emp.plan || "-")}</span>
-          <span>Usuarios máx: ${escaparHtml(emp.maxUsuarios || "-")}</span>
-          <span>OT/mes: ${escaparHtml(emp.maxOTMensuales || "-")}</span>
-          <span>Sucursales máx: ${escaparHtml(emp.maxSucursales || "-")}</span>
-          <span>Storage: ${escaparHtml(emp.maxStorageGB || "-")} GB</span>
+          <span>${emp.contratacionPorSucursal?'Usuarios: según contrato de sucursal':'Usuarios máx: '+escaparHtml(emp.maxUsuarios || "-")}</span>
+          <span>${emp.contratacionPorSucursal?'OT y OS: según contrato de sucursal':'OT/mes: '+escaparHtml(emp.maxOTMensuales || "-")}</span>
+          <span>${emp.contratacionPorSucursal?'Contratos independientes por sucursal':'Sucursales máx: '+escaparHtml(emp.maxSucursales || "-")}</span>
+          <span>${emp.contratacionPorSucursal?'Almacenamiento: por sucursal':'Storage: '+escaparHtml(emp.maxStorageGB || "-")+' GB'}</span>
           <span>Suscripción: ${escaparHtml(nombreEstadoSuscripcion(suscripcion.estado))}</span>
           <span>Vencimiento: ${escaparHtml(suscripcion.fechaVencimiento || "Sin definir")}</span>
           ${suscripcion.fechaLimiteExportacion ? `<span>Respaldo hasta: ${escaparHtml(new Date(suscripcion.fechaLimiteExportacion).toLocaleDateString("es-CL"))}</span>` : ""}
@@ -794,6 +802,9 @@ function contenidoEmpresas(limite = 0) {
         </span>
         <button class="btn-secondary" onclick="abrirConfiguracionEmpresa(${argumentoHtml(emp.id)})">Configurar</button>
         <button class="btn-primary" onclick="verEmpresa(${argumentoHtml(emp.id)})">Administrar</button>
+        <button class="btn-secondary" onclick="gestionarPruebaEmpresa(${argumentoHtml(emp.id)})">Prueba gratuita</button>
+        <button class="btn-secondary" onclick="verRespaldosEmpresa(${argumentoHtml(emp.id)})">Respaldos</button>
+        <button class="btn-danger" onclick="eliminarEmpresa(${argumentoHtml(emp.id)}, true)">Eliminar sin plazo</button>
         <button class="btn-danger" onclick="eliminarEmpresa(${argumentoHtml(emp.id)})" ${permiteEliminar ? "" : "disabled"} title="${permiteEliminar ? "Eliminar definitivamente" : "Disponible solo después de finalizar los 30 días de exportación"}">Eliminar</button>
       </div>
     </article>
@@ -809,7 +820,10 @@ function renderKPIs() {
   if (totalEmpresas) totalEmpresas.textContent = empresas.length;
   if (totalUsuarios) totalUsuarios.textContent = usuarios.filter(u => u.rol !== "super_admin").length;
   if (totalSucursales) totalSucursales.textContent = sucursales.length;
-  if (totalOS) totalOS.textContent = ots.filter(ot => !ot.cerrada && ot.estado !== "CERRADA").length;
+  if (totalOS) {
+    totalOS.textContent = "—";
+    totalOS.title = "La actividad operativa se consulta desde los perfiles autorizados de cada empresa.";
+  }
 }
 
 function cabecera(titulo, descripcion) {
@@ -1015,6 +1029,7 @@ function filasSucursales(filtro = "", estado = "") {
       <td data-label="Estado"><span class="status-badge ${(s.activa === false || s.estado === "inactiva") ? "off" : "on"}">${(s.activa === false || s.estado === "inactiva") ? "Inactiva" : "Activa"}</span></td>
       <td data-label="Acciones"><div class="table-actions">
         ${s.empresaId ? `<button class="btn-table-view" onclick="verEmpresa(${argumentoHtml(s.empresaId)})">Ver empresa</button>` : ""}
+        <button class="btn-table-view" onclick="verContratoSucursal(${argumentoHtml(s.id)})">Plan y cupos</button>
         <button class="${(s.activa === false || s.estado === "inactiva") ? "btn-table-enable" : "btn-table-disable"}" onclick="cambiarEstadoSucursalGlobal(${argumentoHtml(s.id)}, ${(s.activa === false || s.estado === "inactiva") ? "true" : "false"})">${(s.activa === false || s.estado === "inactiva") ? "Activar" : "Desactivar"}</button>
       </div></td>
     </tr>`).join("");
@@ -1024,7 +1039,7 @@ function renderVistaSucursales() {
   cabecera("Sucursales", "Consulta y administra las ubicaciones operativas de todas las empresas.");
   document.getElementById("contenidoVista").innerHTML = `
     <section class="card">
-      <div class="section-header"><div><h2>Sucursales registradas</h2><p class="section-copy">Puedes activar, desactivar o acceder a la empresa asociada.</p></div></div>
+      <div class="section-header"><div><h2>Sucursales registradas</h2><p class="section-copy">Contrato, cupos y ampliaciones independientes.</p></div><button class="btn-primary" onclick="contratarSucursal()">+ Contratar sucursal</button></div>
       <div class="branches-global-filters">
         <input id="buscarSucursalGlobal" class="admin-search" type="search" placeholder="Buscar por sucursal, código, ciudad, dirección o empresa...">
         <select id="filtrarEstadoSucursalGlobal" class="admin-select"><option value="">Todos los estados</option><option value="activa">Activas</option><option value="inactiva">Inactivas</option></select>
@@ -1034,6 +1049,9 @@ function renderVistaSucursales() {
   document.getElementById("buscarSucursalGlobal").addEventListener("input", refrescarTablaSucursalesGlobal);
   document.getElementById("filtrarEstadoSucursalGlobal").addEventListener("change", refrescarTablaSucursalesGlobal);
 }
+
+window.verContratoSucursal=sucursalId=>abrirContratoSucursal(sucursalId,{editar:true,reautenticar:reautenticarAccionCritica});
+window.contratarSucursal=()=>abrirAltaSucursal(empresas,{reautenticar:reautenticarAccionCritica,onSaved:async()=>{const snapshot=await getDocs(collection(db,'sucursales'));sucursales=snapshot.docs.map(d=>({id:d.id,...d.data()}));renderVistaSucursales();}});
 
 function refrescarTablaSucursalesGlobal() {
   const tabla = document.getElementById("tablaSucursalesGlobal");
@@ -1106,7 +1124,9 @@ window.abrirConfiguracionEmpresa = function (empresaId) {
         <label>País<input id="empresaPais" value="${escaparHtml(empresa.pais || "Chile")}"></label>
         <label>Dirección<input id="empresaDireccion" value="${escaparHtml(empresa.direccion || "")}"></label>
         <label class="plan-check"><input id="empresaActiva" type="checkbox" ${empresa.activa !== false ? "checked" : ""}> Empresa activa</label>
+        <label class="plan-check"><input id="empresaCorreosProgramacion" type="checkbox" ${empresa.envioCorreosProgramacion === true ? "checked" : ""}> Enviar programación por correo</label>
       </div>
+      <p class="info-note">Al publicar una semana o sus cambios, Vectaria enviará correos a los usuarios afectados. El remitente es notificaciones@vectaria.cl y las respuestas llegan al Planificador que publica. Activar esta opción no envía publicaciones anteriores. Las empresas nuevas comienzan con esta opción habilitada.</p>
 
       <div class="company-plan-heading">
         <h3 class="company-editor-title">Plan y límites</h3>
@@ -1168,6 +1188,11 @@ window.abrirConfiguracionEmpresa = function (empresaId) {
   const cerrar = () => overlay.remove();
   overlay.querySelector(".plan-close").addEventListener("click", cerrar);
   overlay.querySelector(".company-cancel").addEventListener("click", cerrar);
+  if(empresa.contratacionPorSucursal){
+    for(const id of ['empresaPlan','empresaMaxUsuarios','empresaMaxOTMensuales','empresaMaxSucursales','empresaMaxStorage','btnAplicarPlanEmpresa']){const el=overlay.querySelector('#'+id);if(el)el.disabled=true;}
+    overlay.querySelectorAll('[data-empresa-modulo-comercial]').forEach(el=>{el.checked=true;el.disabled=true;});
+    const nota=document.createElement('p');nota.textContent='Todos los módulos incluidos. Modifica contratos y capacidades en Sucursales → Plan y cupos. Estos límites de empresa son referencias anteriores, no cuotas compartidas.';overlay.querySelector('#formEmpresaGlobal').prepend(nota);
+  }
   overlay.addEventListener("click", event => { if (event.target === overlay) cerrar(); });
   overlay.querySelector("#btnAplicarPlanEmpresa").addEventListener("click", () => aplicarPlanEnEditorEmpresa(overlay));
   overlay.querySelector("#btnRegistrarPago").addEventListener("click", () => registrarPagoEmpresa(overlay, empresaId));
@@ -1308,8 +1333,8 @@ function actualizarResumenModulosEmpresa(overlay) {
 
 async function guardarConfiguracionEmpresa(overlay, empresaId) {
   const planSeleccionado = obtenerPlan(overlay.querySelector("#empresaPlan").value);
-  const seleccion = [...overlay.querySelectorAll("[data-empresa-modulo-comercial]:checked")]
-    .map(input => input.dataset.empresaModuloComercial);
+  const esContratoSucursal=empresas.find(e=>e.id===empresaId)?.contratacionPorSucursal;
+  const seleccion = esContratoSucursal?MODULOS_COMERCIALES.map(m=>m.key):[...overlay.querySelectorAll("[data-empresa-modulo-comercial]:checked")].map(input => input.dataset.empresaModuloComercial);
   const validacionModulos = validarSeleccionModulos(seleccion, planSeleccionado.maxModulosElegibles);
   if (validacionModulos.excedeReferencia) {
     await window.OverTrackUI.mostrarMensaje({
@@ -1330,6 +1355,7 @@ async function guardarConfiguracionEmpresa(overlay, empresaId) {
     pais: overlay.querySelector("#empresaPais").value.trim(),
     direccion: overlay.querySelector("#empresaDireccion").value.trim(),
     activa: overlay.querySelector("#empresaActiva").checked,
+    envioCorreosProgramacion: overlay.querySelector("#empresaCorreosProgramacion").checked,
     estado: overlay.querySelector("#empresaActiva").checked ? "activa" : "inactiva",
     plan: overlay.querySelector("#empresaPlan").value,
     maxUsuarios: Math.max(1, Number(overlay.querySelector("#empresaMaxUsuarios").value)),
@@ -1371,12 +1397,12 @@ async function guardarConfiguracionEmpresa(overlay, empresaId) {
 }
 
 function renderVistaPlanes() {
-  cabecera("Planes", "Configura capacidades y módulos para las nuevas empresas.");
-  const catalogo = obtenerPlanesDisponibles();
+  cabecera("Planes", "Todos los módulos incluidos. Capacidades y contratación independientes por sucursal.");
+  const catalogo = obtenerPlanesDisponibles().filter(p=>PLANES_BASE.some(base=>base.id===p.id));
   document.getElementById("contenidoVista").innerHTML = `
     <section class="plans-toolbar card">
-      <div><h2>Catálogo de planes</h2><p>Cada plan define límites y módulos iniciales. Después puedes personalizar cada empresa.</p></div>
-      <button class="btn-primary" onclick="abrirEditorPlan()">+ Nuevo Plan</button>
+      <div><h2>Catálogo de planes por sucursal</h2><p>Precios netos mensuales por una sucursal. Las ampliaciones se configuran en Sucursales → Plan y cupos. La prueba gratuita se podrá ofrecer después de publicar con dominio propio.</p></div>
+      <div><h3>Prueba gratuita · 30 días · $0</h3><p>Una sucursal, todos los módulos y capacidad Esencial. Incluye una explicación inicial coordinada de hasta una hora, sin costo. Vencimiento automático sin cobro.</p><button class="btn-secondary" onclick="alternarOfertaPrueba()">${configuracionSistema.pruebaGratisHabilitada===true?'Deshabilitar nuevas pruebas':'Habilitar nuevas pruebas'}</button></div>
     </section>
     <section class="plans-grid">${catalogo.map(plan => `
       <article class="plan-card ${plan.destacado ? "featured" : ""}">
@@ -1385,15 +1411,16 @@ function renderVistaPlanes() {
         <h2>${escaparHtml(plan.nombre)}</h2><p class="plan-key">${escaparHtml(plan.id)}</p>
         <p class="plan-description">${escaparHtml(plan.descripcion || "Sin descripción")}</p>
         <div class="plan-price">
-          <strong>${formatearPrecioPlan(plan.precioMensualNeto, plan.moneda)}</strong><span> neto / mes</span>
-          <small>${formatearPrecioPlan(plan.precioAnualNeto, plan.moneda)} neto / año · ${plan.diasPrueba} días de prueba</small>
+          <strong>${formatearPrecioPlan(plan.precioMensualNeto, plan.moneda)}</strong><span> neto / mes / sucursal</span>
+          <small>Contratación mensual · prueba gratuita con explicación inicial incluida; trabajo adicional se acuerda por separado</small>
         </div>
         <ul>
           <li><strong>${plan.maxUsuarios}</strong> usuarios</li>
-          <li><strong>${plan.maxOTMensuales}</strong> OT mensuales</li>
-          <li><strong>${plan.maxSucursales}</strong> sucursales</li>
+          <li><strong>${plan.maxOTMensuales}</strong> OT nuevas de Taller / mes</li>
+          <li><strong>${plan.maxOSServicioMensuales}</strong> OS nuevas de Servicio en Bodega / mes</li>
+          <li><strong>1</strong> sucursal por contrato</li>
           <li><strong>${plan.maxStorageGB} GB</strong> de almacenamiento</li>
-          <li><strong>${plan.maxModulosElegibles}</strong> módulos como referencia comercial</li>
+          <li>Todos los módulos y funcionalidades incluidos</li>
         </ul>
         <div class="plan-actions"><button class="btn-primary" onclick="abrirEditorPlan(${argumentoHtml(plan.id)})">Editar plan</button></div>
       </article>`).join("")}</section>
@@ -1408,7 +1435,7 @@ window.abrirEditorPlan = function (planId = "") {
   overlay.innerHTML = `
     <form class="plan-editor" id="formPlan">
       <div class="plan-editor-header">
-        <div><h2>${nuevo ? "Nuevo Plan" : "Editar Plan"}</h2><p>Define límites y funcionalidades incluidas.</p></div>
+        <div><h2>${nuevo ? "Nuevo Plan" : "Editar Plan"}</h2><p>Valores iniciales por sucursal nueva. Todos los módulos están incluidos.</p></div>
         <button type="button" class="plan-close" aria-label="Cerrar">×</button>
       </div>
       <div class="plan-form-grid">
@@ -1417,19 +1444,20 @@ window.abrirEditorPlan = function (planId = "") {
         <label class="plan-wide">Descripción<textarea id="planDescripcion" rows="3">${escaparHtml(plan.descripcion || "")}</textarea></label>
         <label>Máximo de usuarios<input id="planUsuarios" type="number" min="1" required value="${plan.maxUsuarios}"></label>
         <label>OT mensuales<input id="planOTMensuales" type="number" min="1" required value="${plan.maxOTMensuales}"></label>
-        <label>Máximo de sucursales<input id="planSucursales" type="number" min="1" required value="${plan.maxSucursales}"></label>
+        <label>OS nuevas de Servicio/mes<input id="planOSServicio" type="number" min="0" step="1" value="${plan.maxOSServicioMensuales}"></label>
+        <label>Sucursales por contrato<input id="planSucursales" disabled type="number" min="1" required value="1"></label>
         <label>Almacenamiento (GB)<input id="planStorage" type="number" min="1" required value="${plan.maxStorageGB}"></label>
-        <label>Referencia de módulos<input id="planMaxModulos" type="number" min="1" max="${MODULOS_COMERCIALES.length}" required value="${plan.maxModulosElegibles}"><small>No bloquea la selección del Super Admin.</small></label>
+        <label>Módulos incluidos<input id="planMaxModulos" disabled type="number" min="1" required value="${MODULOS_COMERCIALES.length}"></label>
         <label>Precio mensual neto<input id="planPrecioMensual" type="number" min="0" step="1" value="${plan.precioMensualNeto}"><small>0 = por definir.</small></label>
         <label>Precio anual neto<input id="planPrecioAnual" type="number" min="0" step="1" value="${plan.precioAnualNeto}"><small>0 = por definir.</small></label>
         <label>Moneda<select id="planMoneda"><option value="CLP" ${plan.moneda === "CLP" ? "selected" : ""}>CLP</option><option value="USD" ${plan.moneda === "USD" ? "selected" : ""}>USD</option></select></label>
-        <label>Días de prueba<input id="planDiasPrueba" type="number" min="0" max="90" step="1" value="${plan.diasPrueba}"></label>
+        <label>Días de prueba automática<input id="planDiasPrueba" disabled type="number" value="0"></label>
         <label class="plan-check"><input id="planActivo" type="checkbox" ${plan.activo ? "checked" : ""}> Plan activo</label>
         <label class="plan-check"><input id="planDestacado" type="checkbox" ${plan.destacado ? "checked" : ""}> Plan destacado</label>
       </div>
-      <fieldset class="plan-modules"><legend>Selección predeterminada de módulos</legend><div class="plan-modules-grid">
-        ${MODULOS_COMERCIALES.map(modulo => `<label class="plan-module-option"><input type="checkbox" data-plan-modulo-comercial="${modulo.key}" ${plan.modulosIncluidos.includes(modulo.key) ? "checked" : ""}><span>${modulo.nombre}</span></label>`).join("")}
-      </div><p class="company-editor-note">Esta es la selección predeterminada. El Super Admin podrá personalizar libremente los módulos de cada empresa.</p></fieldset>
+      <fieldset class="plan-modules"><legend>Todos los módulos incluidos</legend><div class="plan-modules-grid">
+        ${MODULOS_COMERCIALES.map(modulo => `<label class="plan-module-option"><input type="checkbox" disabled checked data-plan-modulo-comercial="${modulo.key}"><span>${modulo.nombre}</span></label>`).join("")}
+      </div><p class="company-editor-note">Los cupos particulares se ajustan en «Plan y cupos» de cada sucursal.</p></fieldset>
       <div class="plan-editor-actions"><button type="button" class="btn-secondary plan-cancel">Cancelar</button><button type="submit" class="btn-primary">Guardar plan</button></div>
     </form>`;
   document.body.appendChild(overlay);
@@ -1470,6 +1498,8 @@ async function guardarPlanDesdeEditor(overlay, planIdOriginal) {
     descripcion: overlay.querySelector("#planDescripcion").value.trim(),
     maxUsuarios: overlay.querySelector("#planUsuarios").value,
     maxOTMensuales: overlay.querySelector("#planOTMensuales").value,
+    maxOSServicioMensuales:overlay.querySelector('#planOSServicio').value,
+    modeloContratacion:planIdOriginal&&PLANES_BASE.some(p=>p.id===planIdOriginal)?'sucursal_v1':undefined,
     maxSucursales: overlay.querySelector("#planSucursales").value,
     maxStorageGB: overlay.querySelector("#planStorage").value,
     maxModulosElegibles,
@@ -1489,6 +1519,8 @@ async function guardarPlanDesdeEditor(overlay, planIdOriginal) {
       descripcion: plan.descripcion,
       maxUsuarios: plan.maxUsuarios,
       maxOTMensuales: plan.maxOTMensuales,
+      maxOSServicioMensuales:plan.maxOSServicioMensuales,
+      ...(plan.modeloContratacion?{modeloContratacion:plan.modeloContratacion}:{}),
       maxSucursales: plan.maxSucursales,
       maxStorageGB: plan.maxStorageGB,
       maxModulosElegibles: plan.maxModulosElegibles,
@@ -1643,7 +1675,7 @@ async function guardarConfiguracionGlobal() {
       fechaActualizacion: serverTimestamp(),
       actualizadoPor: usuarioActivo.uid
     }, { merge: true });
-    configuracionSistema = { ...CONFIGURACION_BASE, ...datos };
+    configuracionSistema = { ...CONFIGURACION_BASE, ...configuracionSistema, ...datos };
     aplicarIdentidadGlobal();
     await window.OverTrackUI.mostrarMensaje({ titulo: "Configuración guardada", mensaje: "La configuración global fue guardada correctamente.", tipo: "exito" });
   } catch (error) {
@@ -1660,10 +1692,12 @@ function aplicarIdentidadGlobal() {
 }
 
 window.cambiarVistaSuperAdmin = function (vista, elemento) {
+  desmontarRespaldos?.();
+  desmontarRespaldos = null;
   vistaActual = vista;
   document.querySelectorAll("[data-super-view]").forEach(item => item.classList.remove("active"));
   if (elemento) elemento.classList.add("active");
-  const renders = { dashboard: renderDashboard, empresas: renderVistaEmpresas, usuarios: renderVistaUsuarios, sucursales: renderVistaSucursales, planes: renderVistaPlanes, configuracion: renderVistaConfiguracion };
+  const renders = { dashboard: renderDashboard, empresas: renderVistaEmpresas, usuarios: renderVistaUsuarios, sucursales: renderVistaSucursales, planes: renderVistaPlanes, configuracion: renderVistaConfiguracion, respaldos: renderVistaRespaldos };
   (renders[vista] || renderDashboard)();
 };
 
@@ -1671,16 +1705,15 @@ async function cargarDatosGlobales() {
   const contenido = document.getElementById("contenidoVista");
   if (contenido) contenido.innerHTML = '<section class="card"><p>Cargando información...</p></section>';
   try {
-    const [empresasSnap, usuariosSnap, sucursalesSnap, otsSnap, planesSnap, configuracionSnap] = await Promise.all([
+    const [empresasSnap, usuariosSnap, sucursalesSnap, planesSnap, configuracionSnap] = await Promise.all([
       getDocs(collection(db, "empresas")), getDocs(collection(db, "usuarios")),
-      getDocs(collection(db, "sucursales")), getDocs(collection(db, "ots")),
+      getDocs(collection(db, "sucursales")),
       getDocs(collection(db, "planes")),
       getDoc(doc(db, "configuracionGlobal", "sistema"))
     ]);
     empresas = empresasSnap.docs.map(item => ({ id: item.id, ...item.data() }));
     usuarios = usuariosSnap.docs.map(item => ({ id: item.id, ...item.data() }));
     sucursales = sucursalesSnap.docs.map(item => ({ id: item.id, ...item.data() }));
-    ots = otsSnap.docs.map(item => ({ id: item.id, ...item.data() }));
     planes = planesSnap.docs.map(item => normalizarPlan({ id: item.id, ...item.data() }));
     configuracionSistema = configuracionSnap.exists()
       ? {
@@ -1760,7 +1793,7 @@ window.verEmpresa = function (empresaId) {
   window.location.href = `empresa-admin.html?id=${empresaId}`;
 };
 
-window.eliminarEmpresa = async function (empresaId) {
+window.eliminarEmpresa = async function (empresaId, inmediata = false) {
   const empresa = empresas.find(item => item.id === empresaId);
   if (!empresa) {
     await window.OverTrackUI.mostrarMensaje({ titulo: "Empresa no encontrada", mensaje: "No se encontró la empresa seleccionada.", tipo: "error" });
@@ -1769,7 +1802,7 @@ window.eliminarEmpresa = async function (empresaId) {
 
   const nombre = empresa.nombre || "Empresa sin nombre";
   const suscripcion = normalizarSuscripcion(empresa);
-  if (suscripcion.estado !== "pendiente_eliminacion" || !suscripcion.eliminacionManual) {
+  if (!inmediata && (suscripcion.estado !== "pendiente_eliminacion" || !suscripcion.eliminacionManual)) {
     await window.OverTrackUI.mostrarMensaje({
       titulo: "Eliminación todavía no disponible",
       mensaje: "La eliminación manual solo se habilita cuando la empresa solicitó la cancelación y finalizó su periodo de 30 días para exportar los datos.",
@@ -1779,7 +1812,7 @@ window.eliminarEmpresa = async function (empresaId) {
   }
   const aviso = await window.OverTrackUI.confirmarAccion({
     titulo: "Eliminar empresa definitivamente",
-    mensaje: `Se eliminarán “${nombre}”, sus usuarios, cuentas de acceso, sucursales, clientes, equipos, OT y archivos. Esta acción no se puede deshacer.`,
+    mensaje: `${inmediata ? "Se omitirá el periodo de 30 días para exportar datos. " : ""}Se eliminarán “${nombre}”, sus usuarios, cuentas de acceso, sucursales, clientes, equipos, OT, archivos, exportaciones y TODOS sus respaldos por empresa, incluida la última copia verificada. La aplicación no podrá recuperar estos datos. Google puede conservar temporalmente los archivos borrados según la protección vigente del almacenamiento (actualmente 7 días); esa política no se desactiva. La empresa se bloqueará y habrá una espera mínima de 11 minutos antes de continuar; si hay muchos archivos, puede requerir varios reintentos.`,
     tipo: "error",
     textoConfirmar: "Continuar",
     textoCancelar: "Cancelar",
@@ -1798,18 +1831,24 @@ window.eliminarEmpresa = async function (empresaId) {
     peligrosa: true
   });
   if (confirmacion === null) return;
+  let confirmacionInmediata = "";
+  if (inmediata) {
+    confirmacionInmediata = await window.OverTrackUI.solicitarTexto({titulo:"Eliminar sin plazo de exportación",mensaje:`Escribe exactamente: ELIMINAR SIN PLAZO ${nombre}`,etiqueta:"Confirmación sin plazo",valorEsperado:`ELIMINAR SIN PLAZO ${nombre}`,textoConfirmar:"Continuar",textoCancelar:"Cancelar",tipo:"error",peligrosa:true});
+    if (confirmacionInmediata !== `ELIMINAR SIN PLAZO ${nombre}`) return;
+  }
   if (!(await reautenticarAccionCritica("eliminar definitivamente esta empresa"))) return;
 
   try {
     const resultado = await eliminarEmpresaCompletaSegura({
       empresaId,
-      confirmacion: confirmacion.trim()
+      confirmacion: confirmacion.trim(),aceptaRespaldos:true,aceptaBorradoReversible:true,inmediata,confirmacionInmediata
     });
+    if(resultado.data?.pendiente){await window.OverTrackUI.mostrarMensaje({titulo:'Eliminación pendiente',mensaje:resultado.data.mensaje+(resultado.data.reintentarDesde?' Puedes continuar desde '+new Date(resultado.data.reintentarDesde).toLocaleString('es-CL'):''),tipo:'advertencia'});await cargarDatosGlobales();return;}
     const eliminados = resultado.data?.eliminados || {};
     await window.OverTrackUI.mostrarMensaje({
       titulo: "Empresa eliminada",
       mensaje:
-        "La empresa fue eliminada completamente.\n\n" +
+        "Los datos operativos y los respaldos por empresa fueron retirados y verificados.\n" + (resultado.data?.conservacionArchivosSegundos ? `Google conserva temporalmente los archivos borrados hasta ${Math.ceil(resultado.data.conservacionArchivosSegundos/86400)} días según su política de protección.\n\n` : "\n") +
         `Usuarios: ${eliminados.usuarios || 0}\n` +
         `Sucursales: ${eliminados.sucursales || 0}\n` +
         `Clientes: ${eliminados.clientes || 0}\n` +
@@ -1824,9 +1863,12 @@ window.eliminarEmpresa = async function (empresaId) {
     console.error("Error eliminando empresa:", error);
     const mensajes = {
       "functions/permission-denied": "Tu cuenta no tiene permiso para eliminar empresas.",
-      "functions/failed-precondition": "La confirmación no coincide con la empresa.",
+      "functions/failed-precondition": error.message,
       "functions/not-found": "La empresa ya no existe."
     };
     await window.OverTrackUI.mostrarMensaje({ titulo: "No se pudo eliminar", mensaje: mensajes[error.code] || "No se pudo completar la eliminación de la empresa.", tipo: "error" });
   }
 };
+
+window.gestionarPruebaEmpresa=async id=>{try{await abrirPrueba(id,{reautenticar:reautenticarAccionCritica,onSaved:cargarEmpresas});}catch(e){await window.OverTrackUI.mostrarMensaje({titulo:'Prueba gratuita',mensaje:e.message,tipo:'error'});}};
+window.alternarOfertaPrueba=async()=>{try{const r=await ofertaPrueba(configuracionSistema.pruebaGratisHabilitada!==true,reautenticarAccionCritica);if(r){configuracionSistema.pruebaGratisHabilitada=r.ofertaActiva;renderVistaPlanes();}}catch(e){await window.OverTrackUI.mostrarMensaje({titulo:'Oferta de prueba',mensaje:e.message,tipo:'error'});}};

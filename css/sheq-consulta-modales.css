@@ -1,0 +1,37 @@
+/* Ventanas de consulta de Personal y Vehículos: misma amplitud y jerarquía visual. */
+:is(#modalListaDocumentos,#modalMatriz,#modalHistorialDocumento) .sheq-modal-content{width:1180px;max-width:calc(100vw - 40px)!important;max-height:94dvh!important;scroll-padding-top:120px}
+:is(#modalListaDocumentos,#modalMatriz,#modalHistorialDocumento) .sheq-form-actions{position:sticky;bottom:-24px;z-index:12;padding:16px 0 12px;background:#f5f9ff;border-top:1px solid #ccdeed}
+#listaDocumentosEntidad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0 0 20px;max-height:none;overflow:visible}
+#modalListaDocumentos .sheq-documento-entidad-item{display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:20px;border:1px solid #d1e3ef;border-radius:15px;background:white;min-width:0;box-shadow:0 3px 12px #123e6208}
+#modalListaDocumentos .sheq-documento-entidad-info{display:grid;grid-template-columns:1fr;gap:16px;min-width:0}
+#modalListaDocumentos .sheq-documento-entidad-info>strong{font-size:16px;color:#163b57;line-height:1.5;overflow-wrap:anywhere}
+.sheq-documento-fechas,.sheq-documento-estados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sheq-documento-fechas>span,.sheq-documento-estados>span{display:grid;align-content:start;gap:7px;min-width:0}
+#modalListaDocumentos .sheq-documento-fechas small,#modalListaDocumentos .sheq-documento-estados small{font-size:11px;color:#6a8297}
+.sheq-documento-fechas b{font-size:12px;font-weight:650;color:#315771}
+.sheq-documento-estados .sheq-status{width:fit-content;font-size:11px;white-space:normal;line-height:1.5}
+#modalListaDocumentos .sheq-documento-entidad-acciones{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;border-top:1px solid #e0ebf3;padding-top:15px;margin-top:auto}
+#modalListaDocumentos .sheq-documento-entidad-acciones .sheq-action{min-height:36px;padding:9px 12px;box-sizing:border-box;display:inline-flex;align-items:center;font-size:12px;border-radius:9px;text-decoration:none}
+#modalListaDocumentos .sheq-documento-entidad-acciones>a{background:#eaf5ff;border-color:#b8dafa;color:#075f9f}
+#modalMatriz .sheq-matriz-contenido{display:grid;grid-template-columns:1fr;gap:20px;max-height:none;overflow:visible}
+#modalMatriz .sheq-matriz-bloque{padding:0;border:1px solid #cddfeb;border-radius:15px;background:white;overflow:hidden}
+#modalMatriz .sheq-matriz-bloque>header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:19px 20px;background:linear-gradient(120deg,#0a2339,#143f5c);border-bottom:2px solid #12a8f4}
+#modalMatriz .sheq-matriz-bloque h3{font-size:16px;color:white;margin:0;line-height:1.5;overflow-wrap:anywhere}
+#modalMatriz .sheq-matriz-bloque header p{font-size:12px;color:#c9deed;margin:5px 0 0}
+#modalMatriz .sheq-matriz-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px}
+#modalMatriz .sheq-matriz-requisito{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:15px;border:1px solid #dce8f2;border-radius:11px;background:#f9fcff;min-width:0}
+#modalMatriz .sheq-matriz-requisito>strong{font-size:13px;color:#204a68;line-height:1.5;overflow-wrap:anywhere}
+#modalMatriz .sheq-matriz-requisito>small{font-size:11px;color:#617e94;overflow-wrap:anywhere;line-height:1.5}
+#modalMatriz .sheq-status{white-space:normal;font-size:11px;line-height:1.5}
+#modalHistorialDocumento .sheq-historial-contenido,#historialDocumentoContenido{display:grid;gap:16px;max-height:none;overflow:visible}
+#modalHistorialDocumento .sheq-historial-item{display:grid;grid-template-columns:1fr;gap:16px;padding:20px;border:1px solid #d7e4f0;border-left:4px solid #a9bfd2;border-radius:13px;background:white;min-width:0}
+#modalHistorialDocumento .sheq-historial-item:first-of-type{border-left-color:#0988ed;background:#f3f9ff}
+#modalHistorialDocumento .sheq-historial-item>div:not(.sheq-historial-acciones){display:grid;gap:8px}
+#modalHistorialDocumento .sheq-historial-item strong{font-size:14px;color:#224963;line-height:1.5;overflow-wrap:anywhere}
+#modalHistorialDocumento .sheq-historial-item small{font-size:12px;color:#6a8297;line-height:1.6;overflow-wrap:anywhere}
+#modalHistorialDocumento .sheq-historial-item p{display:grid;gap:7px;margin:0;font-size:13px;color:#476880;line-height:1.6;overflow-wrap:anywhere}
+#modalHistorialDocumento .sheq-historial-acciones{display:flex;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:1px solid #dfebf4}
+#modalHistorialDocumento .sheq-historial-acciones .sheq-action{min-height:36px;padding:9px 12px;font-size:12px;box-sizing:border-box;display:inline-flex;align-items:center;text-decoration:none}
+:is(#modalListaDocumentos,#modalMatriz,#modalHistorialDocumento) .sheq-empty{grid-column:1/-1;padding:25px;font-size:14px}
+@media(max-width:800px){#listaDocumentosEntidad{grid-template-columns:1fr}}
+@media(max-width:650px){:is(#modalListaDocumentos,#modalMatriz,#modalHistorialDocumento) .sheq-modal-content{max-width:calc(100vw - 16px)!important}#modalMatriz .sheq-matriz-lista{grid-template-columns:1fr;padding:12px}#modalMatriz .sheq-matriz-bloque>header{align-items:flex-start;flex-direction:column;padding:16px}#modalListaDocumentos .sheq-documento-entidad-item,#modalHistorialDocumento .sheq-historial-item{padding:16px}.sheq-documento-estados{grid-template-columns:1fr}:is(#modalListaDocumentos,#modalMatriz,#modalHistorialDocumento) .sheq-form-actions{bottom:-18px}}

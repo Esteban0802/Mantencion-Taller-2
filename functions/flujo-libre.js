@@ -12,7 +12,7 @@ async function contexto(tx, db, usuario) {
   const [empresa, sucursal] = await Promise.all([
     tx.get(db.collection("empresas").doc(usuario.empresaId)), tx.get(db.collection("sucursales").doc(usuario.sucursalId))
   ]);
-  if (!empresa.exists || empresa.data().activa === false || bloqueados.includes(empresa.data().suscripcion?.estado) ||
+  if (!empresa.exists || require("./prueba-gratuita").vencida(empresa.data()) || empresa.data().activa === false || bloqueados.includes(empresa.data().suscripcion?.estado) ||
       !sucursal.exists || sucursal.data().activa !== true || sucursal.data().empresaId !== usuario.empresaId) fallo("failed-precondition", "La empresa o sucursal no permite cambios.");
   if (empresa.data().modulos?.ordenesServicio === false || empresa.data().modulos?.checklists === false) fallo("permission-denied", "El módulo de órdenes de trabajo no está habilitado.");
   return empresa.data();
@@ -97,7 +97,8 @@ async function crearOT({ db, bucket, usuario, datos, ahora = Date.now() }) {
       plantillaMantenimientoVersion: p.version || 1, estado: "EN_PROCESO", etapaActualNombre: etapas[0].nombre, cerrada: false,
       revision: 1, fechaCreacion: new Date(ahora), fechaActualizacion: new Date(ahora) };
     if (Buffer.byteLength(JSON.stringify(ot)) > 650000) fallo("invalid-argument", "La plantilla supera el tamaño admitido para una OT.");
-    tx.set(ref, ot); tx.set(db.collection("otsResumen").doc(id), resumen(ot));
+    const consumir=await require('./contratos-sucursal').consumirOrden({tx,db,sucursalId:usuario.sucursalId,empresaId:usuario.empresaId,tipo:'ot',ahora});
+    consumir();tx.set(ref, ot); tx.set(db.collection("otsResumen").doc(id), resumen(ot));
   });
   return { id };
 }

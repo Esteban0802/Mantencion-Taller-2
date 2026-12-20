@@ -115,6 +115,7 @@ test("la creación rechaza sucursales ajenas y roles administrativos para admin_
         texto: valor => valor || "", correoValido: () => true,
         ROLES_EMPRESA: ["tecnico", "admin_empresa", "admin_sucursal"],
         validarCupoUsuariosEmpresa: async () => {}, HttpsError: Error,
+        exigirEmpresaOperativa: async () => ({exists:true,data:()=>({empresaId:'e1'})}),
         db: { collection: () => ({ doc: () => ({ get: async () => ({ exists: true, data: () => ({ empresaId: "e1" }) }) }) }) }
       });
       const resultado = ejecutar({ data: { empresaId: "e1", nombre: "Usuario", correo: "u@example.com", rol, sucursalId } });

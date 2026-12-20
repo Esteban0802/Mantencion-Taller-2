@@ -1,6 +1,6 @@
 import { avisosSheqAsignacion } from "./programacion-sheq.js?v=20261211-1";
 import { app, auth, db } from "./firebase-config.js";
-import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion, leerEmpresaInicial } from "./session.js?v=20261215-prueba1";
 import { moduloActivo } from "./modulos.js?v=20261018-2";
 import {
   etiquetaRolProgramacion,
@@ -961,6 +961,10 @@ function abrirAsignacion(id) {
 async function guardarAsignacion(evento) {
   evento.preventDefault();
   if (!PUEDE_EDITAR) return;
+  if (!usuario.sucursalId) {
+    alert("Tu cuenta necesita una sucursal asignada para guardar la programación.");
+    return;
+  }
 
   const usuarioIds = idsUsuariosSeleccionados();
   const supervisorId = $("asignacionSupervisor").value;
@@ -1029,6 +1033,7 @@ async function guardarAsignacion(evento) {
   const vehiculo = vehiculosSheq.find(item => item.id === vehiculoId);
   const datos = {
     empresaId,
+    sucursalId: usuario.sucursalId,
     semanaInicio: fechaISO(obtenerLunes(new Date(`${fecha}T12:00:00`))),
     fecha,
     grupo: $("asignacionGrupo").value,
@@ -1080,7 +1085,9 @@ async function guardarAsignacion(evento) {
     await cargarSemana();
   } catch (error) {
     console.error("No fue posible guardar la asignación:", error);
-    alert("No fue posible guardar. Verifica que las reglas de Programación estén publicadas en Firebase.");
+    alert(error?.code === "permission-denied"
+      ? "No fue posible guardar. Comprueba que tu cuenta y los participantes pertenezcan a la sucursal de esta programación."
+      : "No fue posible guardar la asignación. Intenta nuevamente; si continúa, revisa el detalle en la consola.");
   } finally {
     boton.disabled = false;
     boton.textContent = "Guardar asignación";

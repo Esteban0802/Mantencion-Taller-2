@@ -22,6 +22,7 @@ service firebase.storage {
         /databases/(default)/documents/empresas/$(empresaId)
       ).data;
       return (!('activa' in empresa) || empresa.activa != false) &&
+        (!('pruebaGratuita' in empresa) || empresa.pruebaGratuita.estado == 'convertida' || (empresa.pruebaGratuita.estado == 'activa' && empresa.pruebaGratuita.finEn is number && request.time.toMillis() < empresa.pruebaGratuita.finEn)) &&
         (!('suscripcion' in empresa) || (empresa.suscripcion is map &&
           (!('estado' in empresa.suscripcion) || !(empresa.suscripcion.estado in
             ['cancelacion_solicitada', 'periodo_exportacion', 'pendiente_eliminacion', 'cancelada']))));

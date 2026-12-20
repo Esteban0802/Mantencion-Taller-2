@@ -12,6 +12,15 @@
   <link rel="stylesheet" href="css/desktop-density.css?v=20261104-1">
   <link rel="stylesheet" href="css/mobile-normalized.css?v=20261018-4">
   <link rel="stylesheet" href="css/modales-vectaria.css?v=20261202-3">
+  <link rel="stylesheet" href="css/super-admin-respaldos.css?v=20261212-1">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0b2134">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Vectaria">
+  <link rel="apple-touch-icon" href="img/pwa/icon-180.png">
+  <meta name="vectaria-version" content="desarrollo">
+  <link rel="stylesheet" href="css/pwa.css">
+  <script src="js/pwa.js" defer></script>
 </head>
 <body class="super-admin-page">
   <div class="admin-layout">
@@ -43,6 +52,7 @@
           <li><button type="button" data-super-view="usuarios" onclick="cambiarVistaSuperAdmin('usuarios', this)">Usuarios</button></li>
           <li><button type="button" data-super-view="sucursales" onclick="cambiarVistaSuperAdmin('sucursales', this)">Sucursales</button></li>
           <li><button type="button" data-super-view="planes" onclick="cambiarVistaSuperAdmin('planes', this)">Planes</button></li>
+          <li><button type="button" data-super-view="respaldos" onclick="cambiarVistaSuperAdmin('respaldos', this)">Respaldos y recuperación</button></li>
           <li><button type="button" data-super-view="configuracion" onclick="cambiarVistaSuperAdmin('configuracion', this)">Configuración</button></li>
         </ul>
       </nav>
@@ -62,6 +72,6 @@
   </div>
 
 <script src="js/components/notificaciones.js?v=20261202-5"></script>
-  <script type="module" src="./js/super-admin.js?v=20261202-3"></script>
+  <script type="module" src="./js/super-admin.js?v=20261215-eliminacion1"></script>
 </body>
 </html>

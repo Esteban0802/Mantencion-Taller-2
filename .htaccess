@@ -1,17 +1,28 @@
 Options -Indexes
 DirectoryIndex index.html
+AddType application/manifest+json .webmanifest
 
 # Impide publicar por accidente archivos internos, respaldos y credenciales locales.
-<FilesMatch "(^\.|\.backup($|\.)|\.pre-[^.]+\.backup|^(firebase|firestore|storage)(\.|-)|^(package(-lock)?|README|cors)\.(json|md)$|\.log$)">
+<FilesMatch "(^\.|\.backup($|\.)|\.pre-[^.]+\.backup|^(firebase[^/]*\.json|firestore[^/]*\.(rules|json)|storage[^/]*\.(rules|json))$|^(package(-lock)?|README|cors)\.(json|md)$|\.log$)">
   Require all denied
 </FilesMatch>
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Redirección de la plataforma definitiva; no afecta pruebas en localhost.
+  RewriteCond %{HTTP_HOST} ^app\.vectaria\.cl$ [NC]
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://app.vectaria.cl%{REQUEST_URI} [R=302,L]
   RewriteRule "(^|/)(functions|tests|docs|node_modules|\.git|\.firebase[^/]*|\.npm-cache-codex)(/|$)" - [F,L,NC]
 </IfModule>
 
 <IfModule mod_headers.c>
+  <FilesMatch "\.(js|css)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  <FilesMatch "\.(html|webmanifest)$|^pwa-version\.json$">
+    Header set Cache-Control "no-cache, no-store, must-revalidate"
+  </FilesMatch>
   Header always set X-Content-Type-Options "nosniff"
   Header always set X-Frame-Options "SAMEORIGIN"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"

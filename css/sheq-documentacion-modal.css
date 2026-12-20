@@ -1,0 +1,30 @@
+#modalDocumento .sheq-modal-documentos{width:1280px;max-width:calc(100vw - 40px)!important;max-height:94dvh!important;scroll-padding-top:120px}
+#modalDocumento .sheq-form{gap:20px}
+#modalDocumento .sheq-form>label{font-size:14px;gap:8px}
+#modalDocumento .sheq-documentos-toolbar{padding:16px;border-radius:14px;gap:14px}
+#modalDocumento .sheq-documentos-toolbar strong{font-size:15px}
+#modalDocumento .sheq-catalogo-carga{padding:16px;background:#fff;box-shadow:none;border-radius:14px;overflow:visible;max-height:none}
+#modalDocumento .sheq-catalogo-carga-header{margin:-16px -16px 16px;padding:16px;border-radius:14px 14px 0 0;background:#f1f7fd;gap:14px}
+#modalDocumento .sheq-catalogo-carga-header strong{font-size:14px}
+#modalDocumento .sheq-catalogo-carga-header button{min-height:40px;flex:0 0 auto;width:auto}
+#modalDocumento .sheq-catalogo-filtros{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;padding:14px;margin-bottom:16px;border-radius:12px;background:#f5f9fe;border:1px solid #d8e6f2}
+#modalDocumento .sheq-catalogo-filtros>label{font-size:12px}
+#modalDocumento .sheq-catalogo-solo{display:flex;gap:8px;align-items:center;min-height:44px;white-space:nowrap}
+#modalDocumento .sheq-catalogo-solo input{min-width:18px;width:18px;min-height:18px;height:18px;accent-color:#087dd8}
+#modalDocumento .sheq-catalogo-filtros>small{grid-column:1/-1;color:#617f95;font-size:11px}
+#modalDocumento .sheq-requisitos-opciones{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+#modalDocumento .sheq-requisitos-grupo{padding:14px;border-radius:12px}
+#modalDocumento .sheq-requisitos-grupo h4{font-size:13px;line-height:1.5;margin-bottom:12px}
+#modalDocumento .sheq-requisitos-grupo label{font-size:12px;min-height:40px;padding:9px 7px!important;box-sizing:border-box;gap:10px!important;align-items:flex-start!important}
+#modalDocumento .sheq-requisitos-grupo input[type=checkbox]{width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important;flex-basis:18px!important}
+#modalDocumento .sheq-requisitos-grupo label:has(input:checked){background:#e8f4ff;border-radius:8px;color:#14517f}
+#modalDocumento .sheq-requisitos-grupo[hidden],#modalDocumento .sheq-requisitos-grupo label[hidden]{display:none!important}
+/* El catálogo de personal contiene un grupo: sus opciones aprovechan todo el ancho. */
+#modalDocumento .sheq-requisitos-opciones:has(>.sheq-requisitos-grupo:only-child){grid-template-columns:1fr}
+#modalDocumento .sheq-requisitos-grupo:only-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 14px}
+#modalDocumento .sheq-requisitos-grupo:only-child h4{grid-column:1/-1}
+#modalDocumento .sheq-documento-fila{padding:16px;gap:12px;background:white;border-radius:14px}
+#modalDocumento .sheq-documento-fila label{font-size:12px}
+#modalDocumento .sheq-form-actions{position:sticky;bottom:-24px;z-index:12;padding:16px 0 12px;margin-top:8px;background:#f5f9ff;border-top:1px solid #ccdeed}
+@media(max-width:1050px){#modalDocumento .sheq-requisitos-opciones{grid-template-columns:repeat(2,minmax(0,1fr))}#modalDocumento .sheq-requisitos-grupo:only-child{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#modalDocumento .sheq-modal-documentos{max-width:calc(100vw - 16px)!important;max-height:94dvh!important}#modalDocumento .sheq-catalogo-filtros{grid-template-columns:1fr}#modalDocumento .sheq-requisitos-opciones,#modalDocumento .sheq-requisitos-grupo:only-child{grid-template-columns:1fr}#modalDocumento .sheq-catalogo-carga{padding:12px}#modalDocumento .sheq-catalogo-carga-header{margin:-12px -12px 12px;padding:12px;align-items:stretch;flex-direction:column}#modalDocumento .sheq-documento-fila{padding:12px}#modalDocumento .sheq-form-actions{bottom:-18px}}

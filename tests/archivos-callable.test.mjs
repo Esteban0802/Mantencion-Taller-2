@@ -8,6 +8,57 @@ import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut }
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from "firebase/functions";
 import { getStorage, connectStorageEmulator, ref, getBytes, getMetadata, uploadBytes } from "firebase/storage";
 import { doc, setDoc, updateDoc, getDoc } from "firebase/firestore";
+test('prueba gratuita completa: oferta, alta, vencimiento y contratación',{timeout:180000},async()=>{
+ const projectId='demo-overtrack',entorno=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8080}}),app=initializeApp({projectId,apiKey:'demo-key'},'prueba-'+randomUUID());
+ try{
+  const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});const cuenta=await createUserWithEmailAndPassword(auth,randomUUID()+'@example.test','PruebaLocal123!'),uid=cuenta.user.uid;
+  await entorno.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'usuarios',uid),{rol:'super_admin',activo:true}));const f=getFunctions(app,'us-central1');connectFunctionsEmulator(f,'127.0.0.1',5001);const call=(n,d)=>httpsCallable(f,n)(d).then(r=>r.data);
+  await call('gestionarPruebaGratuita',{accion:'oferta',activa:true});
+  const datos={nombre:'Empresa Prueba',rut:'99.999.999-9',correo:randomUUID()+'@example.test',adminCorreo:randomUUID()+'@example.test',adminNombre:'Admin',plan:'esencial',pruebaGratis:true};
+  const e=await call('crearEmpresaConAdministrador',datos);let sid,p;
+  await entorno.withSecurityRulesDisabled(async c=>{const b=(await getDoc(doc(c.firestore(),'empresas',e.empresaId))).data();p=b.pruebaGratuita;sid=b.sucursalFacturacionId;assert.equal(p.finEn-p.inicioEn,30*86400000);assert.equal((await getDoc(doc(c.firestore(),'sucursales',sid))).data().contrato.precioMensualNeto,0);});
+  await call('gestionarPruebaGratuita',{accion:'oferta',activa:false});
+  await assert.rejects(call('crearEmpresaConAdministrador',{...datos,adminCorreo:randomUUID()+'@example.test'}),{code:'functions/failed-precondition'});
+  await entorno.withSecurityRulesDisabled(async c=>{const er=doc(c.firestore(),'empresas',e.empresaId);await updateDoc(er,{'pruebaGratuita.finEn':Date.now()-1000});await setDoc(doc(c.firestore(),'usuarios',uid),{rol:'admin_empresa',empresaId:e.empresaId,activo:true});});
+  await assert.rejects(call('crearUsuarioEmpresa',{empresaId:e.empresaId,sucursalId:sid,nombre:'Bloqueado',correo:randomUUID()+'@example.test',rol:'tecnico'}),{code:'functions/failed-precondition'});
+  await assert.rejects(call('gestionarPruebaGratuita',{accion:'oferta',activa:true}),{code:'functions/permission-denied'});
+  await entorno.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'usuarios',uid),{rol:'super_admin',activo:true}));
+  await call('gestionarPruebaGratuita',{accion:'contratar',empresaId:e.empresaId,version:p.version,planId:'profesional',aceptaContratacion:true,motivo:'Cliente acepta contratar después de la prueba'});
+  await entorno.withSecurityRulesDisabled(async c=>{assert.equal((await getDoc(doc(c.firestore(),'empresas',e.empresaId))).data().pruebaGratuita.estado,'convertida');assert.equal((await getDoc(doc(c.firestore(),'sucursales',sid))).data().contrato.precioMensualNeto,790000);});
+ }finally{await deleteApp(app);await entorno.cleanup();}
+});
+
+test('contratación real local: empresa, sucursales, cupos y ajustes exclusivos de Super Admin',{timeout:180000},async()=>{
+ const projectId='demo-overtrack',entorno=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8080}});
+ const app=initializeApp({projectId,apiKey:'demo-key'},'planes-'+randomUUID());
+ try{
+  const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});
+  const cuenta=await createUserWithEmailAndPassword(auth,randomUUID()+'@example.test','PruebaLocal123!'),uid=cuenta.user.uid;
+  await entorno.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'usuarios',uid),{rol:'super_admin',activo:true}));
+  const funciones=getFunctions(app,'us-central1');connectFunctionsEmulator(funciones,'127.0.0.1',5001);
+  const call=(nombre,data)=>httpsCallable(funciones,nombre)(data).then(r=>r.data);
+  const nueva=await call('crearEmpresaConAdministrador',{nombre:'Empresa de prueba local',rut:'99.999.999-9',correo:randomUUID()+'@example.test',adminCorreo:randomUUID()+'@example.test',adminNombre:'Administrador',plan:'esencial'});
+  let eid=nueva.empresaId,sid;
+  await entorno.withSecurityRulesDisabled(async c=>{
+   const e=(await getDoc(doc(c.firestore(),'empresas',eid))).data();sid=e.sucursalFacturacionId;assert(e.contratacionPorSucursal);assert.equal(e.suscripcion.estado,'activa');assert.equal(e.modulosContratados.length,6);
+   const b=(await getDoc(doc(c.firestore(),'sucursales',sid))).data();assert.equal(b.contrato.maxUsuarios,10);assert.equal(b.contrato.maxOSServicioMensuales,100);
+   const admin=(await getDoc(doc(c.firestore(),'usuarios',nueva.uidAdmin))).data();assert.equal(admin.sucursalId,'');assert.equal(admin.sucursalFacturacionId,sid);
+  });
+  const antes=await call('gestionarContratoSucursal',{accion:'consultar',sucursalId:sid});assert.equal(antes.usuariosActivos,1);
+  const ajuste={accion:'guardar',sucursalId:sid,versionContrato:antes.versionContrato,planId:'esencial',extras:{usuarios:1},ajustes:{maxUsuarios:1},motivo:'Prueba local del límite de cuentas'};
+  const guardado=await call('gestionarContratoSucursal',ajuste);assert.equal(guardado.contrato.maxUsuarios,1);assert.equal(guardado.contrato.precioMensualNeto,430000);
+  await entorno.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'planes','esencial'),{modeloContratacion:'sucursal_v1',maxUsuarios:999,precioMensualNeto:999000}));
+  const conservado=await call('gestionarContratoSucursal',{...ajuste,versionContrato:guardado.versionContrato});assert.equal(conservado.contrato.precioMensualNeto,430000);
+  await entorno.withSecurityRulesDisabled(async c=>{await setDoc(doc(c.firestore(),'planes','esencial'),{modeloContratacion:'sucursal_v1',maxUsuarios:10,maxOTMensuales:75,maxOSServicioMensuales:100,maxStorageGB:25,precioMensualNeto:390000});});
+  await assert.rejects(call('gestionarContratoSucursal',ajuste),{code:'functions/failed-precondition'});
+  await assert.rejects(call('crearUsuarioEmpresa',{empresaId:eid,sucursalId:sid,nombre:'Sin cupo',correo:randomUUID()+'@example.test',rol:'tecnico'}),{code:'functions/resource-exhausted'});
+  const otra=await call('crearSucursalEmpresa',{empresaId:eid,nombre:'Segunda',codigo:'SEGUNDA',ciudad:'Santiago',planId:'profesional'});
+  const u=await call('crearUsuarioEmpresa',{empresaId:eid,sucursalId:otra.id,nombre:'Con cupo',correo:randomUUID()+'@example.test',rol:'tecnico'});assert(u.uid);
+  await entorno.withSecurityRulesDisabled(c=>updateDoc(doc(c.firestore(),'usuarios',uid),{rol:'admin_empresa',empresaId:eid,sucursalId:''}));
+  await assert.rejects(call('gestionarContratoSucursal',{...ajuste,versionContrato:guardado.versionContrato}),{code:'functions/permission-denied'});
+  await assert.rejects(call('crearSucursalEmpresa',{empresaId:eid,nombre:'No autorizada',codigo:'TERCERA',ciudad:'Santiago',planId:'esencial'}),{code:'functions/permission-denied'});
+ }finally{await deleteApp(app);await entorno.cleanup();}
+});
 
 test("una OT de nombres libres completa sus etapas y aprobaciones mediante callables reales", {timeout:180000},async()=>{
   const projectId="demo-overtrack";
@@ -22,8 +73,9 @@ test("una OT de nombres libres completa sus etapas y aprobaciones mediante calla
     await entorno.withSecurityRulesDisabled(async c=>{
       const db=c.firestore();
       await setDoc(doc(db,"usuarios",usuario.uid),usuario);
-      await setDoc(doc(db,"empresas",usuario.empresaId),{activa:true,storageCuotaVersion:1,storageUsadoBytes:0,storageReservadoBytes:0,storageArchivos:0,maxStorageGB:1});
-      await setDoc(doc(db,"sucursales",usuario.sucursalId),{empresaId:usuario.empresaId,activa:true});
+      await setDoc(doc(db,"empresas",usuario.empresaId),{activa:true,contratacionPorSucursal:true,storageCuotaVersion:1,storageUsadoBytes:0,storageReservadoBytes:0,storageArchivos:0,maxStorageGB:1});
+      const {contrato}=createRequire(import.meta.url)('../functions/contratos-sucursal');
+      await setDoc(doc(db,"sucursales",usuario.sucursalId),{empresaId:usuario.empresaId,activa:true,contrato:contrato('esencial',{}, {maxOTMensuales:1,maxOSServicioMensuales:1,maxStorageGB:1}),storageCuotaVersion:1,storageUsadoBytes:0,storageReservadoBytes:0});
       await setDoc(doc(db,"sucursales",usuario.sucursalId,"plantillasSucursal","libre"),{empresaId:usuario.empresaId,sucursalId:usuario.sucursalId,activa:true,gama:"GX",nombre:"Flujo propio",archivoRuta:`empresas/${usuario.empresaId}/sucursales/${usuario.sucursalId}/plantillas/libre/original.xlsx`});
     });
     const funciones=getFunctions(app,"us-central1");connectFunctionsEmulator(funciones,"127.0.0.1",5001);
@@ -39,6 +91,13 @@ test("una OT de nombres libres completa sus etapas y aprobaciones mediante calla
     const solicitud={solicitudId:randomUUID(),plantillaId:"libre",huellaPlantilla:vista.huellaPlantilla,equipo:"GX",serie:"123",cliente:"Cliente",os:"FLUJO-LIBRE",aprobaciones:["e_0"]};
     const {id}=(await crear(solicitud)).data;
     assert.equal((await crear(solicitud)).data.id,id);
+    await assert.rejects(crear({...solicitud,solicitudId:randomUUID(),os:'SIN-CUPO'}),{code:'functions/resource-exhausted'});
+    await perfil('bodeguero');
+    const os={accion:'crear',ordenId:randomUUID(),cliente:'Cliente',os:'SERVICIO',equipo:'Equipo',serie:'123',items:[{id:'i1',np:'NP-01',descripcion:'Kit',cantidad:1}]};
+    await httpsCallable(funciones,'gestionarInventarioServicio')(os);
+    await httpsCallable(funciones,'gestionarInventarioServicio')(os);
+    await assert.rejects(httpsCallable(funciones,'gestionarInventarioServicio')({...os,ordenId:randomUUID(),os:'OTRA'}),{code:'functions/resource-exhausted'});
+    await perfil('jefe_taller');
     await assert.rejects(cambiar({otId:id,accion:"marcar",etapaId:"e_1",itemIndex:0,ok:true}),{code:"functions/failed-precondition"});
     for(const etapaId of ["e_0","e_1"]) {
       await perfil("tecnico");

@@ -14,6 +14,7 @@ export function formatearBytesAlmacenamiento(bytes) {
     return `${Math.max(0, bytes / 1024).toFixed(1)} KB`;
 }
 export function renderIndicadorAlmacenamiento(empresa) {
+    if(empresa?.contratacionPorSucursal)return `<section data-visor-almacenamiento class="cuota-almacenamiento"><h3>Almacenamiento por sucursal</h3><p><b>${formatearBytesAlmacenamiento(Number(empresa.storageUsadoBytes||0))}</b> usados en total.</p><small>Cada sucursal tiene su propio límite. Consulta el desglose o «Mi plan»; el total de empresa no es una cuota compartida.</small></section>`;
     const r = resumenAlmacenamiento(empresa);
     const etiquetas = { normal: "Espacio disponible", preventivo: "Uso elevado", critico: "Poco espacio disponible", bloqueado: "Límite alcanzado" };
     return `<section data-visor-almacenamiento class="cuota-almacenamiento cuota-${r.nivel}" aria-label="Almacenamiento de la empresa" aria-live="polite">

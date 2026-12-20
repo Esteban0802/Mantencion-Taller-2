@@ -4,6 +4,23 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 
+test('guardar asignación conserva la sucursal del Planificador en altas y modificaciones',async()=>{
+ const source=readFileSync(new URL('../js/programacion.js',import.meta.url),'utf8');
+ const funcion=source.slice(source.indexOf('async function guardarAsignacion(evento)'),source.indexOf('\nasync function eliminarAsignacion'));
+ const cuerpo=funcion.slice(0,funcion.indexOf('\n}',funcion.indexOf('} finally'))+2);
+ for(const id of ['', 'existente']){
+  const escrituras=[],avisos=[];
+  const nodos=new Map();const $=nombre=>{if(!nodos.has(nombre))nodos.set(nombre,{value:'',checked:false});return nodos.get(nombre);};
+  $('asignacionId').value=id;$('asignacionFecha').value='2026-12-14';$('asignacionTipo').value='capacitacion';
+  const usuario={uid:'p',sucursalId:'s'};
+  const contexto={$,usuario,empresaId:'e',PUEDE_EDITAR:true,idsUsuariosSeleccionados:()=>['t'],usuarioAusenteEnFecha:()=>false,asignacionesEmpresa:[],usuariosEmpresa:[],vehiculosSheq:[],ordenesServicioFormulario:()=>[],fechaISO:()=> '2026-12-14',obtenerLunes:d=>d,serverTimestamp:()=>1,asignacionesSemana:[],db:{},writeBatch:()=>({set:(ref,data)=>escrituras.push(data),update:(ref,data)=>escrituras.push(data),commit:async()=>{}}),doc:()=>({id:'a'}),collection:()=>({}),registrarHistorialAsignacion(){},marcarSemanaBorrador(){},cargarDatosOperativosProgramacion:async()=>{},cerrarModal(){},cargarSemana:async()=>{},alert:m=>avisos.push(m),console,Date,Set};
+  const guardar=vm.runInNewContext(`(${cuerpo})`,contexto);
+  await guardar({preventDefault(){}});
+  assert.equal(escrituras.length,1);assert.equal(escrituras[0].sucursalId,'s');assert.equal(escrituras[0].empresaId,'e');
+  usuario.sucursalId='';await guardar({preventDefault(){}});assert.equal(escrituras.length,1);assert.match(avisos[0],/sucursal/);
+ }
+});
+
 test("la adaptación de datos preserva originales y exige sus versiones exactas",()=>{
   const {prepararEscrituras}=createRequire(import.meta.url)("../scripts/aplicar-aislamiento-sucursales.cjs");
   const original={updateTime:"2026-11-21T12:00:00Z",fields:{estado:{stringValue:"publicada"},snapshotPublicado:{arrayValue:{values:[]}}}};
@@ -28,19 +45,20 @@ test("la consulta de programación exige sucursal salvo la supervisión del admi
   assert.equal(ejecutar({rol:"admin_empresa"}).length,1);
 });
 
-async function publicarSucursal({sucursalId="s",ajeno=false}={}){
+async function publicarSucursal({sucursalId="s",ajeno=false,correos=false}={}){
   const source=readFileSync(new URL("../functions/index.js",import.meta.url),"utf8");
   const inicio=source.indexOf('exports.publicarProgramacion = onCall(CALLABLE_OPTIONS, async request => {');
   const fin=source.indexOf('\n});',inicio);
   const cuerpo=source.slice(inicio,fin).split('async request => {')[1];
   const lecturas=[],escrituras=[];
-  const datos={programaciones:[{id:"a",empresaId:"e",sucursalId:"s",fecha:"2026-11-02",usuarioIds:[ajeno?"otro":"u"]},{id:"ajena",empresaId:"e",sucursalId:"otra",fecha:"2026-11-02",usuarioIds:["otro"]}],usuarios:[{id:"u",empresaId:"e",sucursalId:"s",rol:"tecnico",activo:true},{id:"otro",empresaId:"e",sucursalId:"otra",rol:"tecnico",activo:true}],programacionConfirmaciones:[]};
+  const datos={programaciones:[{id:"a",empresaId:"e",sucursalId:"s",fecha:"2026-11-02",usuarioIds:[ajeno?"otro":"u"]},{id:"ajena",empresaId:"e",sucursalId:"otra",fecha:"2026-11-02",usuarioIds:["otro"]}],usuarios:[{id:"u",empresaId:"e",sucursalId:"s",rol:"tecnico",activo:true,email:"tecnico@empresa.cl"},{id:"otro",empresaId:"e",sucursalId:"otra",rol:"tecnico",activo:true}],programacionConfirmaciones:[]};
   function coleccion(nombre,filtros=[]){return {
     where:(campo,op,valor)=>coleccion(nombre,[...filtros,{campo,valor}]),
     get:async()=>{lecturas.push({nombre,filtros});return {docs:(datos[nombre]||[]).filter(d=>filtros.every(f=>d[f.campo]===f.valor)).map(d=>({id:d.id,data:()=>d,ref:{path:`${nombre}/${d.id}`}}))};},
     doc:id=>({path:`${nombre}/${id}`,get:async()=>({exists:nombre==="sucursales",data:()=>nombre==="sucursales"?{empresaId:"e",activa:true}:{}})})
   };}
-  const contexto={obtenerSolicitante:async()=>({uid:"p",rol:"planificador",empresaId:"e",sucursalId}),texto:v=>v||"",HttpsError:class extends Error {constructor(code,m){super(m);this.code=code;}},exigirEmpresaOperativa:async()=>({data:()=>({})}),db:{collection:coleccion,batch:()=>({set:(ref,data)=>escrituras.push({ref,data}),delete:ref=>escrituras.push({ref}),commit:async()=>{}})},programacionPublicable:d=>({id:d.id,...d.data()}),idsProgramacion:d=>d.usuarioIds||[],correoValido:()=>false,FieldValue:{serverTimestamp:()=>0},registrarAuditoria:async()=>{},Set,Map,Date,JSON};
+  const contexto={obtenerSolicitante:async()=>({uid:"p",rol:"planificador",activo:true,empresaId:"e",sucursalId}),texto:v=>v||"",HttpsError:class extends Error {constructor(code,m){super(m);this.code=code;}},exigirEmpresaOperativa:async()=>({data:()=>({nombre:"Empresa",envioCorreosProgramacion:correos})}),db:{collection:coleccion,batch:()=>({set:(ref,data)=>escrituras.push({ref,data}),delete:ref=>escrituras.push({ref}),commit:async()=>{}})},programacionPublicable:d=>({id:d.id,...d.data()}),idsProgramacion:d=>d.usuarioIds||[],correoValido:()=>correos,FieldValue:{serverTimestamp:()=>0},registrarAuditoria:async()=>{},Set,Map,Date,JSON};
+  Object.assign(contexto,{require:()=>createRequire(import.meta.url)("../functions/correos-programacion.js"),process:{env:{CORREOS_PROGRAMACION_ACTIVOS:"true",SMTP_HOST:"smtp.titan.email",SMTP_USER:"notificaciones@vectaria.cl",CORREOS_INICIO_EN:"2026-12-01T00:00:00Z"}},auth:{getUser:async()=>({email:"planificador@empresa.cl"})},detalleProgramacionHtml:()=>"<p>Detalle</p>",companerosProgramacion:()=>[],escaparHtml:v=>v});
   const ejecutar=vm.runInNewContext(`(async request=>{${cuerpo}\n})`,contexto);
   await ejecutar({data:{empresaId:"e",semanaInicio:"2026-11-02",sucursalId:"otra"}});
   return {lecturas,escrituras};
@@ -58,6 +76,15 @@ test("publicar usa la sucursal del perfil y no publica ni modifica datos de otra
 test("publicar rechaza perfiles sin sucursal y participantes de otra sucursal",async()=>{
   await assert.rejects(publicarSucursal({sucursalId:""}),{code:"permission-denied"});
   await assert.rejects(publicarSucursal({ajeno:true}),{code:"failed-precondition"});
+});
+
+test("publicar encola con remitente Vectaria y respuesta de la cuenta del Planificador",async()=>{
+  const e=await publicarSucursal({correos:true});
+  const mensaje=e.escrituras.find(w=>w.ref.path.startsWith('mail/')).data;
+  assert.equal(mensaje.from.address,'notificaciones@vectaria.cl');
+  assert.equal(mensaje.replyTo.address,'planificador@empresa.cl');
+  assert.equal(mensaje.to,'tecnico@empresa.cl');
+  assert.equal(mensaje.sucursalId,'s');
 });
 
 import {

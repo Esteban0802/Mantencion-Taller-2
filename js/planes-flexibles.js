@@ -13,37 +13,12 @@ export const MODULOS_NUCLEO = Object.freeze([
   "evidencias", "comentarios", "clientes", "equipos"
 ]);
 
+export const AMPLIACIONES_SUCURSAL = Object.freeze({usuarios:{cantidad:5,precio:40000},ot:{cantidad:25,precio:35000},os:{cantidad:50,precio:25000},storage:{cantidad:25,precio:40000}});
 export const PLANES_FLEXIBLES_BASE = Object.freeze([
-  {
-    id: "esencial", nombre: "Esencial",
-    descripcion: "Para talleres pequeños que necesitan digitalizar y ordenar sus OT.",
-    maxUsuarios: 25, maxOTMensuales: 75, maxSucursales: 1, maxStorageGB: 25,
-    maxModulosElegibles: 2, precioMensualNeto: 390000, precioAnualNeto: 4000000,
-    modulosIncluidos: ["inventario_repuestos", "gantt"], destacado: false
-  },
-  {
-    id: "profesional", nombre: "Profesional",
-    descripcion: "Para talleres medianos que coordinan distintas áreas y requieren mayor control.",
-    maxUsuarios: 60, maxOTMensuales: 180, maxSucursales: 2, maxStorageGB: 75,
-    maxModulosElegibles: 5, precioMensualNeto: 790000, precioAnualNeto: 8200000,
-    modulosIncluidos: ["inventario_repuestos", "programacion", "gantt", "sheq", "aprobaciones"],
-    destacado: true
-  },
-  {
-    id: "operacion", nombre: "Operación",
-    descripcion: "Para una operación mediana con el flujo completo del taller.",
-    maxUsuarios: 100, maxOTMensuales: 300, maxSucursales: 3, maxStorageGB: 150,
-    maxModulosElegibles: 6, precioMensualNeto: 1200000, precioAnualNeto: 12000000,
-    modulosIncluidos: MODULOS_COMERCIALES.map(item => item.key), destacado: false
-  },
-  {
-    id: "corporativo", nombre: "Corporativo",
-    descripcion: "Para organizaciones con varias sucursales, faenas o empresas relacionadas.",
-    maxUsuarios: 250, maxOTMensuales: 1000, maxSucursales: 10, maxStorageGB: 500,
-    maxModulosElegibles: 6, precioMensualNeto: 1800000, precioAnualNeto: 21600000,
-    modulosIncluidos: MODULOS_COMERCIALES.map(item => item.key), destacado: false
-  }
-]);
+ {id:'esencial',nombre:'Esencial',maxUsuarios:10,maxOTMensuales:75,maxOSServicioMensuales:100,maxStorageGB:25,precioMensualNeto:390000,horasAcompanamiento:2},
+ {id:'profesional',nombre:'Profesional',maxUsuarios:30,maxOTMensuales:180,maxOSServicioMensuales:200,maxStorageGB:75,precioMensualNeto:790000,horasAcompanamiento:4},
+ {id:'operacion',nombre:'Operación',maxUsuarios:60,maxOTMensuales:300,maxOSServicioMensuales:400,maxStorageGB:150,precioMensualNeto:1200000,horasAcompanamiento:6}
+].map(p=>({...p,modeloContratacion:'sucursal_v1',descripcion:'Todos los módulos incluidos. Contrato y capacidades independientes por sucursal.',maxSucursales:1,maxModulosElegibles:MODULOS_COMERCIALES.length,modulosIncluidos:MODULOS_COMERCIALES.map(m=>m.key),precioAnualNeto:p.precioMensualNeto*12,diasPrueba:0,activo:true,destacado:p.id==='profesional'})));
 
 export function normalizarModulosContratados(valor = []) {
   const permitidos = new Set(MODULOS_COMERCIALES.map(item => item.key));

@@ -1,11 +1,11 @@
 import { agruparAlertasSheq } from "./sheq-resumen.js?v=20261212-1";
 import { revisionDocumentoSheq, vigenciaDocumentoSheq } from "./sheq-documentos-consulta.js?v=20261211-1";
 import { validarDocumentoSheq } from "./sheq-documentos-validacion.js?v=20261211-1";
-import { iniciarAvisosSheq } from "./sheq-avisos.js?v=20261211-1";
+import { iniciarAvisosSheq } from "./sheq-avisos.js?v=20261212-2";
 import { urlSegura } from "./html-seguro.js";
 import { uploadBytes, deleteObject } from "./storage-seguro.js?v=20261202-2";
 import { db, storage } from "./firebase-config.js";
-import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261104-1";
+import { protegerPagina, cerrarSesion, reautenticarAccionCritica, leerEmpresaInicial } from "./session.js?v=20261215-prueba1";
 import { moduloActivo } from "./modulos.js?v=20261018-2";
 import { evaluarCuotaStorage, mensajeCuotaStorage } from "./storage-quota.js";
 import { optimizarFotoParaCarga } from "./modulos/core/imagenes.js";
@@ -314,12 +314,39 @@ function renderAlertasAgrupadas() {
 
 function renderPersonal() {
   const buscar = $("buscarPersonalSheq").value.trim().toLowerCase();
-  const lista = usuarios.filter(u => [nombreUsuario(u),u.rut,u.rol,nombreSucursal(u.sucursalId)].join(" ").toLowerCase().includes(buscar));
-  $("tablaPersonalSheq").innerHTML = lista.length ? lista.map(u => { const docs=documentos.filter(d=>d.entidadTipo==="persona"&&d.entidadId===u.id), e=estadoEntidad("persona",u.id), f=resumenFaenas("persona",u.id); return `<tr><td><strong>${escapar(nombreUsuario(u))}</strong><small>${escapar(u.email || "")}</small></td><td>${escapar(u.rut || "Sin RUT")}</td><td>${escapar(u.rol || "Sin cargo")}</td><td>${escapar(nombreSucursal(u.sucursalId))}</td><td>${docs.length}</td><td><strong>${f.habilitadas}/${f.total}</strong><small class="sheq-faena-resumen">${f.bloqueadas} no acreditada(s)</small></td><td><span class="sheq-status ${e.key}">${e.texto}</span></td><td><div class="sheq-row-actions"><button class="sheq-action" data-matriz-persona="${escapar(u.id)}">Ver faenas</button>${puedeEditar?`<button class="sheq-action" data-documento-persona="${escapar(u.id)}">Agregar documento</button><button class="sheq-action" data-ver-documentos-persona="${escapar(u.id)}">Ver documentos</button>`:""}</div></td></tr>`; }).join("") : '<tr><td colspan="8" class="sheq-empty">No se encontraron trabajadores.</td></tr>';
+  const cargos={tecnico:"Técnico",supervisor:"Supervisor",sheq:"SHEQ",planificador:"Planificador",bodeguero:"Bodeguero",jefe_taller:"Jefe de Taller",admin_sucursal:"Administrador de sucursal",admin_empresa:"Administrador de empresa"};
+  const lista = usuarios.filter(u => [nombreUsuario(u),u.rut,u.rol,cargos[u.rol]||"",nombreSucursal(u.sucursalId)].join(" ").toLowerCase().includes(buscar));
+  const ids = new Set(usuarios.map(u=>u.id));
+  const docsPersonal = documentos.filter(d=>d.entidadTipo==="persona"&&ids.has(d.entidadId));
+  $("personalTotalSheq").textContent=usuarios.length;
+  $("personalDocumentosSheq").textContent=docsPersonal.length;
+  $("personalPendientesSheq").textContent=docsPersonal.filter(d=>revisionDocumentoSheq(d).key==="pendiente").length;
+  $("personalResultadosSheq").textContent=`Mostrando ${lista.length} de ${usuarios.length} personas`;
+  $("tablaPersonalSheq").innerHTML = lista.length ? lista.map(u => {
+    const docs=documentos.filter(d=>d.entidadTipo==="persona"&&d.entidadId===u.id),e=estadoEntidad("persona",u.id),f=resumenFaenas("persona",u.id);
+    const iniciales=nombreUsuario(u).trim().split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase();
+    const pendientes=docs.filter(d=>revisionDocumentoSheq(d).key==="pendiente").length;
+    return `<tr><td data-label="Trabajador"><div class="sheq-persona-identidad"><span class="sheq-persona-avatar" aria-hidden="true">${escapar(iniciales)}</span><div><strong>${escapar(nombreUsuario(u))}</strong>${u.email?`<small>${escapar(u.email)}</small>`:""}</div></div></td><td data-label="RUT"><span class="sheq-persona-rut ${u.rut?"":"sin-dato"}">${escapar(u.rut || "Sin RUT")}</span></td><td data-label="Cargo"><span class="sheq-persona-cargo">${escapar(cargos[u.rol]||u.rol||"Sin cargo")}</span></td><td data-label="Sucursal"><span class="sheq-persona-sucursal">${escapar(nombreSucursal(u.sucursalId))}</span></td><td data-label="Documentos"><div class="sheq-persona-documentos"><strong>${docs.length}</strong><small>${pendientes?`${pendientes} por revisar`:docs.length?"registrados":"Sin documentos"}</small></div></td><td data-label="Faenas">${f.total?`<div class="sheq-persona-faenas"><strong>${f.habilitadas} de ${f.total} conformes</strong><span class="sheq-persona-barra" aria-hidden="true"><i style="width:${Math.round(f.habilitadas*100/f.total)}%"></i></span><small>${f.bloqueadas} no acreditada(s)</small></div>`:'<span class="sheq-persona-sin-faena">Sin faenas asignadas</span>'}</td><td data-label="Estado"><span class="sheq-status ${e.key}">${escapar(e.texto)}</span></td><td data-label="Acciones"><div class="sheq-row-actions"><button type="button" class="sheq-action" data-matriz-persona="${escapar(u.id)}">Ver faenas</button>${puedeEditar?`<button type="button" class="sheq-action" data-documento-persona="${escapar(u.id)}">+ Documento</button>`:""}<button type="button" class="sheq-action sheq-persona-ver-documentos" data-ver-documentos-persona="${escapar(u.id)}">Ver documentos</button></div></td></tr>`;
+  }).join("") : '<tr><td colspan="8" class="sheq-empty">No se encontraron personas que coincidan con la búsqueda.</td></tr>';
 }
 
 function renderVehiculos() {
-  $("tablaVehiculosSheq").innerHTML = vehiculos.length ? vehiculos.map(v => { const docs=documentos.filter(d=>d.entidadTipo==="vehiculo"&&d.entidadId===v.id),e=estadoEntidad("vehiculo",v.id),asignados=contratos.filter(c=>entidadCorrespondeContrato("vehiculo",v,c)).map(c=>nombreContrato(c.id)); return `<tr><td><strong>${escapar(v.patente)}</strong><small>${escapar(v.tipo || "")}</small></td><td>${escapar(`${v.marca||""} ${v.modelo||""}`.trim() || "Sin detalle")}</td><td>${escapar(nombreSucursal(v.sucursalId))}</td><td>${escapar(asignados.join(", ") || "Sin asignación")}</td><td>${docs.length}</td><td><span class="sheq-status ${e.key}">${e.texto}</span></td><td>${puedeEditar?`<div class="sheq-row-actions"><button class="sheq-action" data-editar-vehiculo="${escapar(v.id)}">Editar</button><button class="sheq-action" data-documento-vehiculo="${escapar(v.id)}">Agregar documento</button><button class="sheq-action" data-ver-documentos-vehiculo="${escapar(v.id)}">Ver documentos</button><button class="sheq-action danger" data-eliminar-vehiculo="${escapar(v.id)}">Eliminar</button></div>`:"Consulta"}</td></tr>`; }).join("") : '<tr><td colspan="7" class="sheq-empty">Aún no se registran vehículos.</td></tr>';
+  const normalizar = valor => String(valor || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const repetidas = new Map();
+  vehiculos.forEach(v=>{const p=normalizar(v.patente);if(p)repetidas.set(p,(repetidas.get(p)||0)+1);});
+  const buscar=$("buscarVehiculosSheq").value.trim().toLowerCase();
+  const lista=vehiculos.filter(v=>!buscar||[v.patente,v.tipo,v.marca,v.modelo,v.propietario,nombreSucursal(v.sucursalId)].join(" ").toLowerCase().includes(buscar)||(normalizar(buscar)&&normalizar(v.patente).includes(normalizar(buscar))));
+  const ids=new Set(vehiculos.map(v=>v.id)),docsVehiculos=documentos.filter(d=>d.entidadTipo==="vehiculo"&&ids.has(d.entidadId));
+  $("vehiculosTotalSheq").textContent=vehiculos.length;
+  $("vehiculosDocumentosSheq").textContent=docsVehiculos.length;
+  $("vehiculosPendientesSheq").textContent=docsVehiculos.filter(d=>revisionDocumentoSheq(d).key==="pendiente").length;
+  $("vehiculosResultadosSheq").textContent=`Mostrando ${lista.length} de ${vehiculos.length} vehículos`;
+  $("avisoPatentesRepetidas").hidden=![...repetidas.values()].some(n=>n>1);
+  $("tablaVehiculosSheq").innerHTML = lista.length ? lista.map(v => {
+    const docs=documentos.filter(d=>d.entidadTipo==="vehiculo"&&d.entidadId===v.id),e=estadoEntidad("vehiculo",v.id),asignados=contratos.filter(c=>entidadCorrespondeContrato("vehiculo",v,c)).map(c=>nombreContrato(c.id));
+    const pendientes=docs.filter(d=>revisionDocumentoSheq(d).key==="pendiente").length;
+    return `<tr><td data-label="Patente"><div class="sheq-persona-identidad"><span class="sheq-persona-avatar sheq-vehiculo-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="m5 10 2-5h10l2 5M4 10h16v8H4zM7 18v3m10-3v3M4 14h4m8 0h4M3 10h18"/></svg></span><div><strong class="sheq-vehiculo-patente">${escapar(v.patente||"Sin patente")}</strong><small>${escapar(v.tipo||"Vehículo")}</small>${repetidas.get(normalizar(v.patente))>1?'<span class="sheq-vehiculo-duplicado">Patente repetida</span>':""}</div></div></td><td data-label="Vehículo"><div class="sheq-vehiculo-detalle"><strong>${escapar(`${v.marca||""} ${v.modelo||""}`.trim()||"Sin detalle")}</strong>${v.anio?`<small>Año ${escapar(v.anio)}</small>`:""}</div></td><td data-label="Sucursal"><span class="sheq-persona-sucursal">${escapar(nombreSucursal(v.sucursalId))}</span></td><td data-label="Contrato / faena"><div class="sheq-vehiculo-faenas">${asignados.length?asignados.map(n=>`<span>${escapar(n)}</span>`).join(""):'<small>Sin faenas asignadas</small>'}</div></td><td data-label="Documentos"><div class="sheq-persona-documentos"><strong>${docs.length}</strong><small>${pendientes?`${pendientes} por revisar`:docs.length?"registrados":"Sin documentos"}</small></div></td><td data-label="Estado"><span class="sheq-status ${e.key}">${escapar(e.texto)}</span></td><td data-label="Acciones"><div class="sheq-row-actions">${puedeEditar?`<button type="button" class="sheq-action" data-editar-vehiculo="${escapar(v.id)}">Editar</button><button type="button" class="sheq-action" data-documento-vehiculo="${escapar(v.id)}">+ Documento</button>`:""}<button type="button" class="sheq-action sheq-persona-ver-documentos" data-ver-documentos-vehiculo="${escapar(v.id)}">Ver documentos</button>${puedeEditar?`<button type="button" class="sheq-action danger" data-eliminar-vehiculo="${escapar(v.id)}">Eliminar</button>`:""}</div></td></tr>`;
+  }).join("") : '<tr><td colspan="7" class="sheq-empty">No se encontraron vehículos que coincidan con la búsqueda.</td></tr>';
 }
 
 function renderContratos() {
@@ -340,34 +367,13 @@ function renderContratos() {
   }).join("") : '<div class="sheq-empty">Crea el primer contrato o faena para comenzar.</div>';
 }
 
-function abrirPendientesRevision() {
-  $("filtroValidacionDocumento").value = "pendiente";
-  $("filtroEstadoDocumento").value = "";
-  $("buscarDocumentoSheq").value = "";
-  document.querySelector('.sheq-tabs button[data-vista="documentos"]').click();
-  renderDocumentos();
-  $("filtroValidacionDocumento").focus();
-}
-
-function renderDocumentos() {
-  const buscar=$("buscarDocumentoSheq").value.trim().toLowerCase(), filtro=$("filtroEstadoDocumento").value, revision=$("filtroValidacionDocumento").value;
-  const lista=documentos.filter(d=>{
-    const e=vigenciaDocumentoSheq(d), cumpleFiltro=!filtro||(filtro==="aviso"?["aviso","proximo","critico"].includes(e.key):e.key===filtro);
-    return (!buscar||[d.tipoDocumento,nombreEntidad(d.entidadTipo,d.entidadId),nombreContrato(d.contratoId)].join(" ").toLowerCase().includes(buscar))&&cumpleFiltro&&(!revision||revisionDocumentoSheq(d).key===revision);
-  });
-  $("tablaDocumentosSheq").innerHTML=lista.length?lista.map(d=>{
-    const e=vigenciaDocumentoSheq(d),r=revisionDocumentoSheq(d),versiones=(d.historial||[]).length;
-    return `<tr><td><strong>${escapar(nombreEntidad(d.entidadTipo,d.entidadId))}</strong><small>${d.entidadTipo==="vehiculo"?"Vehículo":"Trabajador"}</small></td><td>${escapar(d.tipoDocumento)}${versiones?`<small>${versiones} versión(es) anterior(es)</small>`:""}</td><td>${escapar(nombreContrato(d.contratoId))}</td><td>${escapar(d.fechaVencimiento ? fechaVisible(d.fechaVencimiento) : d.sinVencimiento === true ? "Sin vencimiento" : "Sin fecha registrada")}</td><td><span class="sheq-status ${r.key}">${escapar(r.texto)}</span></td><td><span class="sheq-status ${e.key}">${escapar(e.texto)}</span></td><td>${d.archivoUrl?`<a href="${escapar(urlSegura(d.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>`:"Sin archivo"}</td><td><button class="sheq-action" data-historial-documento="${escapar(d.id)}">Historial</button> ${puedeEditar?`<button class="sheq-action" data-editar-documento="${escapar(d.id)}">Revisar</button> <button class="sheq-action" data-renovar-documento="${escapar(d.id)}">Renovar</button> <button class="sheq-action danger" data-eliminar-documento="${escapar(d.id)}">Eliminar</button>`:""}</td></tr>`;
-  }).join(""):'<tr><td colspan="8" class="sheq-empty">No se encontraron documentos.</td></tr>';
-}
-
 function abrirListaDocumentos(tipo, id) {
   const lista = documentos.filter(item => item.entidadTipo === tipo && item.entidadId === id);
   $("listaDocumentosTitulo").textContent = `Documentos de ${nombreEntidad(tipo, id)}`;
   $("listaDocumentosSubtitulo").textContent = `${lista.length} documento(s) registrado(s)`;
   $("listaDocumentosEntidad").innerHTML = lista.length ? lista.map(item => {
-    const estado = estadoDocumento(item);
-    return `<article class="sheq-documento-entidad-item"><div class="sheq-documento-entidad-info"><strong>${escapar(item.tipoDocumento || "Documento sin nombre")}</strong><small>Inicio: ${escapar(fechaVisible(item.fechaEmision))} · Vencimiento: ${escapar(fechaVisible(item.fechaVencimiento))}</small><span class="sheq-status ${estado.key}">${escapar(estado.texto)}</span></div><div class="sheq-documento-entidad-acciones">${item.archivoUrl ? `<a class="sheq-action" href="${escapar(urlSegura(item.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>` : '<span class="sheq-sin-archivo">Sin archivo</span>'}${puedeEditar ? `<button class="sheq-action" data-editar-documento="${escapar(item.id)}" data-desde-lista-documentos>Modificar</button><button class="sheq-action" data-renovar-documento="${escapar(item.id)}" data-desde-lista-documentos>Renovar</button><button class="sheq-action danger" data-eliminar-documento="${escapar(item.id)}" data-desde-lista-documentos>Borrar</button>` : ""}</div></article>`;
+    const estado = vigenciaDocumentoSheq(item), revision = revisionDocumentoSheq(item);
+    return `<article class="sheq-documento-entidad-item"><div class="sheq-documento-entidad-info"><strong>${escapar(item.tipoDocumento || "Documento sin nombre")}</strong><div class="sheq-documento-fechas"><span><small>Fecha de inicio</small><b>${escapar(item.fechaEmision ? fechaVisible(item.fechaEmision) : "Sin fecha registrada")}</b></span><span><small>Vencimiento</small><b>${escapar(item.fechaVencimiento ? fechaVisible(item.fechaVencimiento) : item.sinVencimiento ? "Sin vencimiento" : "Sin fecha registrada")}</b></span></div><div class="sheq-documento-estados"><span><small>Validación</small><span class="sheq-status ${revision.key}">${escapar(revision.texto)}</span></span><span><small>Vigencia</small><span class="sheq-status ${estado.key}">${escapar(estado.texto)}</span></span></div></div><div class="sheq-documento-entidad-acciones">${item.archivoUrl ? `<a class="sheq-action" href="${escapar(urlSegura(item.archivoUrl))}" target="_blank" rel="noopener">Ver archivo</a>` : '<span class="sheq-sin-archivo">Sin archivo</span>'}<button class="sheq-action" data-historial-documento="${escapar(item.id)}" data-desde-lista-documentos>Historial</button>${puedeEditar ? `<button class="sheq-action" data-editar-documento="${escapar(item.id)}" data-desde-lista-documentos>Modificar</button><button class="sheq-action" data-renovar-documento="${escapar(item.id)}" data-desde-lista-documentos>Renovar</button><button class="sheq-action danger" data-eliminar-documento="${escapar(item.id)}" data-desde-lista-documentos>Borrar</button>` : ""}</div></article>`;
   }).join("") : '<div class="sheq-empty">Todavía no se han agregado documentos.</div>';
   abrirModal("modalListaDocumentos");
 }
@@ -398,6 +404,17 @@ document.addEventListener("click", evento => {
     return;
   }
   if (alerta.dataset.alertaContratoEditar) abrirContrato(contratos.find(contrato => contrato.id === alerta.dataset.alertaContratoEditar));
+});
+
+function abrirMatrizGlobal() {
+  renderMatrizCumplimiento();
+  abrirModal("modalMatrizGlobal");
+  $("modalMatrizGlobal").querySelector("[data-cerrar-modal]").focus();
+}
+document.addEventListener("keydown", evento => {
+  if (evento.key !== "Escape" || $("modalMatrizGlobal").hidden || document.querySelector("dialog[open]")) return;
+  const otra = [...document.querySelectorAll(".sheq-modal:not([hidden])")].some(n=>n.id!=="modalMatrizGlobal");
+  if (!otra) { cerrarModal("modalMatrizGlobal"); $("btnMatrizResumen").focus(); }
 });
 
 function bloqueMatriz(titulo, subtitulo, evaluacion) {
@@ -469,7 +486,7 @@ async function eliminarArchivoHistorico(id, indice) {
 
 }
 
-function renderTodo(){prepararSelectores();renderPanel();renderMatrizCumplimiento();renderPersonal();renderVehiculos();renderContratos();renderDocumentos();}
+function renderTodo(){prepararSelectores();renderPanel();renderMatrizCumplimiento();renderPersonal();renderVehiculos();renderContratos();}
 function abrirModal(id){$(id).hidden=false;document.body.style.overflow="hidden";} function cerrarModal(id){$(id).hidden=true;document.body.style.overflow=document.querySelector(".sheq-modal:not([hidden])")?"hidden":"";}
 function limpiarForm(id){$(id).reset();$(id).querySelectorAll('input[type="hidden"]').forEach(i=>i.value="");}
 
@@ -481,6 +498,13 @@ function renderCatalogoRequisitos(tipo, seleccionados = []) {
     manual.className = "sheq-requisito-manual";
     manual.innerHTML = '<input id="requisitoPersonalNuevo" maxlength="120" placeholder="Nombre del nuevo documento"><button type="button" data-agregar-requisito="personal">+ Agregar</button>';
     contenedor.before(manual);
+  }
+  if (!document.getElementById(`buscarRequisitos-${tipo}`)) {
+    const filtros = document.createElement("div");
+    filtros.className = "sheq-requisitos-filtros";
+    filtros.innerHTML = `<label class="sheq-requisitos-busqueda">Buscar documento<input type="search" id="buscarRequisitos-${tipo}" data-buscar-requisitos="${tipo}" placeholder="Ej.: licencia, examen o permiso" autocomplete="off"></label><label class="sheq-requisitos-solo"><input type="checkbox" id="soloRequisitos-${tipo}" data-solo-requisitos="${tipo}"> Solo seleccionados</label><small id="resultadoRequisitos-${tipo}" aria-live="polite"></small>`;
+    const manual = contenedor.parentElement.querySelector(".sheq-requisito-manual");
+    if (manual) manual.before(filtros); else contenedor.before(filtros);
   }
   const seleccion = new Set(seleccionados);
   const catalogados = new Set(Object.values(catalogo).flat());
@@ -513,7 +537,34 @@ function actualizarResumenRequisitos(tipo) {
   const boton = $(tipo === "personal" ? "requisitosPersonalBoton" : "requisitosVehiculosBoton");
   boton.querySelector("span").textContent = seleccionados.length ? `${seleccionados.length} documento(s) seleccionado(s)` : "Seleccionar documentos";
   boton.classList.toggle("con-seleccion", seleccionados.length > 0);
+  filtrarRequisitosContrato(tipo);
 }
+
+function filtrarRequisitosContrato(tipo) {
+  const lista = $(tipo === "personal" ? "listaRequisitosPersonal" : "listaRequisitosVehiculos");
+  const normalizar = valor => String(valor).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const buscar = normalizar(document.getElementById(`buscarRequisitos-${tipo}`)?.value || "");
+  const solo = document.getElementById(`soloRequisitos-${tipo}`)?.checked;
+  let visibles = 0;
+  lista.querySelectorAll(".sheq-requisitos-grupo").forEach(grupo => {
+    let encontrados = 0;
+    grupo.querySelectorAll("label").forEach(label => {
+      const input = label.querySelector('input[type="checkbox"]');
+      label.hidden = !normalizar(input.value).includes(buscar) || Boolean(solo && !input.checked);
+      if (!label.hidden) encontrados++;
+    });
+    grupo.hidden = !encontrados;
+    visibles += encontrados;
+  });
+  const resumen = document.getElementById(`resultadoRequisitos-${tipo}`);
+  if (resumen) resumen.textContent = visibles ? `${visibles} documento(s) visible(s)` : "No hay documentos que coincidan con estos filtros.";
+}
+document.addEventListener("input", evento => {
+  if (evento.target.dataset.buscarRequisitos) filtrarRequisitosContrato(evento.target.dataset.buscarRequisitos);
+});
+document.addEventListener("change", evento => {
+  if (evento.target.dataset.soloRequisitos) filtrarRequisitosContrato(evento.target.dataset.soloRequisitos);
+});
 
 function cerrarSelectoresRequisitos(excepto = "") {
   ["personal", "vehiculos"].forEach(tipo => {
@@ -558,7 +609,7 @@ document.addEventListener("change", evento => {
   if (selector && evento.target.matches('input[type="checkbox"]')) actualizarResumenRequisitos(selector.dataset.selectorRequisitos);
 });
 
-function abrirContrato(item=null){limpiarForm("formContrato");$("contratoId").value=item?.id||"";$("contratoCliente").value=item?.cliente||"";$("contratoUbicacion").value=item?.ubicacion||item?.faena||item?.nombre||"";$("contratoInicio").value=fechaISO(item?.fechaInicio);$("contratoTermino").value=fechaISO(item?.fechaTermino);renderCatalogoRequisitos("personal",item?.requisitosPersonal||[]);renderCatalogoRequisitos("vehiculos",item?.requisitosVehiculos||[]);cerrarSelectoresRequisitos();abrirModal("modalContrato");}
+function abrirContrato(item=null){limpiarForm("formContrato");$("contratoId").value=item?.id||"";$("contratoCliente").value=item?.cliente||"";$("contratoUbicacion").value=item?.ubicacion||item?.faena||item?.nombre||"";$("contratoInicio").value=fechaISO(item?.fechaInicio);$("contratoTermino").value=fechaISO(item?.fechaTermino);renderCatalogoRequisitos("personal",item?.requisitosPersonal||[]);renderCatalogoRequisitos("vehiculos",item?.requisitosVehiculos||[]);["personal","vehiculos"].forEach(tipo=>{ document.getElementById(`buscarRequisitos-${tipo}`).value=""; document.getElementById(`soloRequisitos-${tipo}`).checked=false; filtrarRequisitosContrato(tipo); });cerrarSelectoresRequisitos();abrirModal("modalContrato");}
 function abrirVehiculo(item=null){limpiarForm("formVehiculo");if(item){$("vehiculoId").value=item.id;$("vehiculoPatente").value=item.patente||"";$("vehiculoTipo").value=item.tipo||"Camioneta";$("vehiculoMarca").value=item.marca||"";$("vehiculoModelo").value=item.modelo||"";$("vehiculoAnio").value=item.anio||"";$("vehiculoPropietario").value=item.propietario||"";$("vehiculoSucursal").value=item.sucursalId||"";$("vehiculoEquipamiento").value=item.equipamiento||"";}abrirModal("modalVehiculo");}
 
 function requisitosFaltantes(tipo, entidadId, contrato) {
@@ -615,6 +666,25 @@ function catalogoCargaActual() {
 function actualizarSeleccionCatalogoCarga() {
   const cargados = new Set(Array.from($("listaDocumentacion").querySelectorAll(".documento-nombre")).map(input => claveDocumento(input.value)));
   $("listaCatalogoCarga").querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = cargados.has(claveDocumento(input.value)); });
+  filtrarCatalogoCarga();
+}
+
+function filtrarCatalogoCarga() {
+  const buscar = claveDocumento($("buscarCatalogoCarga").value);
+  const solo = $("soloCatalogoCarga").checked;
+  let visibles = 0, seleccionados = 0;
+  $("listaCatalogoCarga").querySelectorAll(".sheq-requisitos-grupo").forEach(grupo => {
+    let encontrados = 0;
+    grupo.querySelectorAll("label").forEach(label => {
+      const input = label.querySelector('input[type="checkbox"]');
+      if (input.checked) seleccionados++;
+      label.hidden = !claveDocumento(input.value).includes(buscar) || Boolean(solo && !input.checked);
+      if (!label.hidden) encontrados++;
+    });
+    grupo.hidden = !encontrados;
+    visibles += encontrados;
+  });
+  $("resumenCatalogoCarga").textContent = `${seleccionados} seleccionado(s) · ${visibles ? `${visibles} documento(s) visible(s)` : "Sin coincidencias para estos filtros"}`;
 }
 
 function renderCatalogoCarga() {
@@ -762,7 +832,7 @@ async function guardarDocumento(e){
         const archivoCarga=resultadoOptimizacion.archivo;
         const tipoCarga=tipoDocumentoSheq(archivoCarga);
         bytesAcumulados+=archivoCarga.size;
-        const cuota=evaluarCuotaStorage({usadoBytes:empresa.storageUsadoBytes||0,maxStorageGB:empresa.maxStorageGB,nuevoBytes:bytesAcumulados});
+        const cuota=evaluarCuotaStorage({usadoBytes:empresa.contratacionPorSucursal?0:empresa.storageUsadoBytes||0,maxStorageGB:empresa.contratacionPorSucursal?0:empresa.maxStorageGB,nuevoBytes:bytesAcumulados});
         const aviso=mensajeCuotaStorage(cuota);
         if(!cuota.permitido)throw new Error(aviso);
         if(aviso&&indice===filas.length-1)await mensaje("Uso de almacenamiento",aviso,"advertencia");
@@ -859,7 +929,7 @@ async function eliminarDocumentoCompleto(id){
 
 function exportarCSV(){const filas=[["Entidad","Tipo entidad","Documento","Contrato/faena","Emisión","Vencimiento","Estado","Observaciones"],...documentos.map(d=>[nombreEntidad(d.entidadTipo,d.entidadId),d.entidadTipo,d.tipoDocumento,nombreContrato(d.contratoId),fechaISO(d.fechaEmision),fechaISO(d.fechaVencimiento),estadoDocumento(d).texto,d.observaciones||""])];const csv=filas.map(f=>f.map(v=>`"${String(v).replaceAll('"','""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff",csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`Acreditaciones_SHEQ_${new Date().toISOString().slice(0,10)}.csv`;a.click();URL.revokeObjectURL(a.href);}
 
-function enlazarEventos(){ document.querySelectorAll("[data-filtro-alertas]").forEach(b=>b.addEventListener("click",()=>{filtroAlertasResumen=b.dataset.filtroAlertas;mostrarTodasAlertas=false;renderAlertasAgrupadas();})); $("btnTodasAlertasSheq").addEventListener("click",()=>{mostrarTodasAlertas=!mostrarTodasAlertas;renderAlertasAgrupadas();}); $("btnMatrizResumen").addEventListener("click",()=>document.querySelector('.sheq-tabs button[data-vista="matriz"]').click()); $("btnPendientesRevision").addEventListener("click",abrirPendientesRevision); $("filtroValidacionDocumento").addEventListener("change",renderDocumentos);document.querySelectorAll(".sheq-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".sheq-tabs button,.sheq-vista").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelector(`[data-panel="${escapar(b.dataset.vista)}"]`).classList.add("active");}));document.querySelectorAll("[data-cerrar-modal]").forEach(b=>b.addEventListener("click",()=>cerrarModal(b.dataset.cerrarModal)));$("documentoEntidadId").addEventListener("change",actualizarRutDocumento);$("btnAgregarDocumentacion").addEventListener("click",alternarCatalogoCarga);$("btnDocumentoPersonalizado").addEventListener("click",()=>crearFilaDocumento());$("listaCatalogoCarga").addEventListener("change",evento=>{const input=evento.target.closest('input[type="checkbox"]');if(!input)return;const clave=claveDocumento(input.value),filas=Array.from($("listaDocumentacion").querySelectorAll(".sheq-documento-fila"));const existente=filas.find(fila=>claveDocumento(fila.querySelector(".documento-nombre").value)===clave);if(input.checked&&!existente)crearFilaDocumento({tipoDocumento:input.value,catalogo:true});if(!input.checked&&existente&&!existente.dataset.documentoId)existente.remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("listaDocumentacion").addEventListener("click",evento=>{const boton=evento.target.closest(".sheq-quitar-documento");if(!boton)return;boton.closest(".sheq-documento-fila").remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("buscarPersonalSheq").addEventListener("input",renderPersonal);$("buscarDocumentoSheq").addEventListener("input",renderDocumentos);$("filtroEstadoDocumento").addEventListener("change",renderDocumentos);$("buscarAsignacionPersonal").addEventListener("input",()=>filtrarAsignacion("persona"));$("buscarAsignacionVehiculos").addEventListener("input",()=>filtrarAsignacion("vehiculo"));$("btnNuevoContrato").addEventListener("click",()=>abrirContrato());$("btnNuevoVehiculo").addEventListener("click",()=>abrirVehiculo());$("btnNuevoDocumento").addEventListener("click",()=>abrirDocumento());$("btnExportarSheq").addEventListener("click",exportarCSV);$("formContrato").addEventListener("submit",e=>guardarContrato(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formAsignacion").addEventListener("submit",e=>guardarAsignacion(e).catch(error=>mensaje("No se pudo asignar",error.message,"error")));$("formVehiculo").addEventListener("submit",e=>guardarVehiculo(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formDocumento").addEventListener("submit",e=>guardarDocumento(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.editarContrato)abrirContrato(contratos.find(x=>x.id===b.dataset.editarContrato));if(b.dataset.asignarContrato)abrirAsignacion(b.dataset.asignarContrato);if(b.dataset.cargarFaltantes){const contrato=contratos.find(x=>x.id===$("asignacionContratoId").value);const tipo=b.dataset.entidadTipo,id=b.dataset.cargarFaltantes;const requisitos=requisitosFaltantes(tipo,id,contrato);abrirDocumento(null,{tipo,id,contratoId:contrato.id,requisitos});}if(b.dataset.eliminarContrato)eliminar("sheqContratos",b.dataset.eliminarContrato,"Se eliminará el contrato o faena. Los documentos conservarán su historial.");if(b.dataset.editarVehiculo)abrirVehiculo(vehiculos.find(x=>x.id===b.dataset.editarVehiculo));if(b.dataset.documentoPersona)abrirDocumento(null,{tipo:"persona",id:b.dataset.documentoPersona});if(b.dataset.documentoVehiculo)abrirDocumento(null,{tipo:"vehiculo",id:b.dataset.documentoVehiculo});if(b.dataset.matrizPersona)abrirMatrizPersona(b.dataset.matrizPersona);if(b.dataset.matrizContrato)abrirMatrizContrato(b.dataset.matrizContrato);if(b.dataset.historialDocumento)abrirHistorialDocumento(b.dataset.historialDocumento);if(b.dataset.purgarVersion)eliminarArchivoHistorico(b.dataset.purgarVersion,Number(b.dataset.versionIndice)).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));if(b.dataset.renovarDocumento && puedeEditar)abrirDocumento(documentos.find(x=>x.id===b.dataset.renovarDocumento),{renovar:true});if(b.dataset.editarDocumento)abrirDocumento(documentos.find(x=>x.id===b.dataset.editarDocumento));if(b.dataset.eliminarDocumento)eliminarDocumentoCompleto(b.dataset.eliminarDocumento).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));});[$("btnSalirSheq"),$("btnSalirSheqTop")].forEach(b=>b.addEventListener("click",cerrarSesion));const toggle=document.querySelector(".mobile-menu-toggle"),back=document.querySelector(".mobile-menu-backdrop"),side=$("sheqSidebar");const cerrar=()=>{side.classList.remove("open");back.classList.remove("active");toggle.setAttribute("aria-expanded","false")};toggle.addEventListener("click",()=>{side.classList.toggle("open");back.classList.toggle("active");toggle.setAttribute("aria-expanded",String(side.classList.contains("open")))});back.addEventListener("click",cerrar);}
+function enlazarEventos(){ $("buscarCatalogoCarga").addEventListener("input",filtrarCatalogoCarga); $("soloCatalogoCarga").addEventListener("change",filtrarCatalogoCarga); document.querySelectorAll("[data-filtro-alertas]").forEach(b=>b.addEventListener("click",()=>{filtroAlertasResumen=b.dataset.filtroAlertas;mostrarTodasAlertas=false;renderAlertasAgrupadas();})); $("btnTodasAlertasSheq").addEventListener("click",()=>{mostrarTodasAlertas=!mostrarTodasAlertas;renderAlertasAgrupadas();}); $("btnMatrizResumen").addEventListener("click",abrirMatrizGlobal); document.querySelectorAll(".sheq-tabs button").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".sheq-tabs button,.sheq-vista").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelector(`[data-panel="${escapar(b.dataset.vista)}"]`).classList.add("active");}));document.querySelectorAll("[data-cerrar-modal]").forEach(b=>b.addEventListener("click",()=>cerrarModal(b.dataset.cerrarModal)));$("documentoEntidadId").addEventListener("change",actualizarRutDocumento);$("btnAgregarDocumentacion").addEventListener("click",alternarCatalogoCarga);$("btnDocumentoPersonalizado").addEventListener("click",()=>crearFilaDocumento());$("listaCatalogoCarga").addEventListener("change",evento=>{const input=evento.target.closest('input[type="checkbox"]');if(!input)return;const clave=claveDocumento(input.value),filas=Array.from($("listaDocumentacion").querySelectorAll(".sheq-documento-fila"));const existente=filas.find(fila=>claveDocumento(fila.querySelector(".documento-nombre").value)===clave);if(input.checked&&!existente)crearFilaDocumento({tipoDocumento:input.value,catalogo:true});if(!input.checked&&existente&&!existente.dataset.documentoId)existente.remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("listaDocumentacion").addEventListener("click",evento=>{const boton=evento.target.closest(".sheq-quitar-documento");if(!boton)return;boton.closest(".sheq-documento-fila").remove();actualizarNumeracionDocumentos();actualizarSeleccionCatalogoCarga();});$("buscarPersonalSheq").addEventListener("input",renderPersonal);$("buscarVehiculosSheq").addEventListener("input",renderVehiculos);$("buscarAsignacionPersonal").addEventListener("input",()=>filtrarAsignacion("persona"));$("buscarAsignacionVehiculos").addEventListener("input",()=>filtrarAsignacion("vehiculo"));$("btnNuevoContrato").addEventListener("click",()=>abrirContrato());$("btnNuevoVehiculo").addEventListener("click",()=>abrirVehiculo());$("btnNuevoDocumento").addEventListener("click",()=>abrirDocumento());$("btnExportarSheq").addEventListener("click",exportarCSV);$("formContrato").addEventListener("submit",e=>guardarContrato(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formAsignacion").addEventListener("submit",e=>guardarAsignacion(e).catch(error=>mensaje("No se pudo asignar",error.message,"error")));$("formVehiculo").addEventListener("submit",e=>guardarVehiculo(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));$("formDocumento").addEventListener("submit",e=>guardarDocumento(e).catch(error=>mensaje("No se pudo guardar",error.message,"error")));document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.editarContrato)abrirContrato(contratos.find(x=>x.id===b.dataset.editarContrato));if(b.dataset.asignarContrato)abrirAsignacion(b.dataset.asignarContrato);if(b.dataset.cargarFaltantes){const contrato=contratos.find(x=>x.id===$("asignacionContratoId").value);const tipo=b.dataset.entidadTipo,id=b.dataset.cargarFaltantes;const requisitos=requisitosFaltantes(tipo,id,contrato);abrirDocumento(null,{tipo,id,contratoId:contrato.id,requisitos});}if(b.dataset.eliminarContrato)eliminar("sheqContratos",b.dataset.eliminarContrato,"Se eliminará el contrato o faena. Los documentos conservarán su historial.");if(b.dataset.editarVehiculo)abrirVehiculo(vehiculos.find(x=>x.id===b.dataset.editarVehiculo));if(b.dataset.documentoPersona)abrirDocumento(null,{tipo:"persona",id:b.dataset.documentoPersona});if(b.dataset.documentoVehiculo)abrirDocumento(null,{tipo:"vehiculo",id:b.dataset.documentoVehiculo});if(b.dataset.matrizPersona)abrirMatrizPersona(b.dataset.matrizPersona);if(b.dataset.matrizContrato)abrirMatrizContrato(b.dataset.matrizContrato);if(b.dataset.historialDocumento)abrirHistorialDocumento(b.dataset.historialDocumento);if(b.dataset.purgarVersion)eliminarArchivoHistorico(b.dataset.purgarVersion,Number(b.dataset.versionIndice)).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));if(b.dataset.renovarDocumento && puedeEditar)abrirDocumento(documentos.find(x=>x.id===b.dataset.renovarDocumento),{renovar:true});if(b.dataset.editarDocumento)abrirDocumento(documentos.find(x=>x.id===b.dataset.editarDocumento));if(b.dataset.eliminarDocumento)eliminarDocumentoCompleto(b.dataset.eliminarDocumento).catch(error=>mensaje("No se pudo eliminar",error.message,"error"));});[$("btnSalirSheq"),$("btnSalirSheqTop")].forEach(b=>b.addEventListener("click",cerrarSesion));const toggle=document.querySelector(".mobile-menu-toggle"),back=document.querySelector(".mobile-menu-backdrop"),side=$("sheqSidebar");const cerrar=()=>{side.classList.remove("open");back.classList.remove("active");toggle.setAttribute("aria-expanded","false")};toggle.addEventListener("click",()=>{side.classList.toggle("open");back.classList.toggle("active");toggle.setAttribute("aria-expanded",String(side.classList.contains("open")))});back.addEventListener("click",cerrar);}
 
 function enlazarEventosMatriz() {
   ["filtroMatrizContrato", "filtroMatrizTipo", "filtroMatrizEstado"].forEach(id => $(id).addEventListener("change", renderMatrizCumplimiento));
@@ -871,4 +941,4 @@ function enlazarEventosMatriz() {
 }
 
 async function iniciar(){try{if(!await cargarBase())return;$("usuarioNombre").textContent=usuario.nombre||usuario.email||"Usuario";$("usuarioRol").textContent=usuario.rol;const soloSheq=usuario.rol==="sheq";$("menuDashboardSheq").style.display=soloSheq?"none":"";$("menuNuevaOTSheq").style.display=usuario.rol==="jefe_taller"?"":"none";$("menuOrdenesSheq").style.display=soloSheq?"none":"";$("menuInventarioSheq").style.display=!soloSheq&&moduloActivo(empresa,"inventario")&&["super_admin","admin_empresa","admin_sucursal","jefe_taller","planificador"].includes(usuario.rol)?"":"none";$("menuPanelEmpresaSheq").style.display=["super_admin","admin_empresa","admin_sucursal"].includes(usuario.rol)?"":"none";$("menuPanelEmpresaSheq").onclick=()=>location.href=`empresa-admin.html?id=${empresaId}`;$("menuProgramacionSheq").style.display=moduloActivo(empresa,"programacion")&&["super_admin","admin_empresa","admin_sucursal","jefe_taller","planificador","sheq"].includes(usuario.rol)?"":"none";if(!puedeEditar)[$("btnNuevoContrato"),$("btnNuevoVehiculo"),$("btnNuevoDocumento")].forEach(b=>b.hidden=true);enlazarEventos();enlazarEventosMatriz();renderTodo();return true;}catch(error){console.error(error);await mensaje("No se pudo abrir SHEQ",error.message||"Intenta nuevamente.","error");}finally{window.OverTrackUI?.finalizarCargaPagina?.();}}
-iniciar().then(cargado => { if (!cargado || !empresa || !moduloActivo(empresa, "sheq")) return; iniciarAvisosSheq({ usuario, empresaId, datos: () => ({ documentos, contratos }), nombreEntidad, nombreContrato, ambito: usuario.rol === "admin_empresa" ? `${empresa.nombre || "Empresa"} · Todas sus sucursales` : nombreSucursal(usuario.sucursalId) }); });
+iniciar().then(cargado => { if (!cargado || !empresa || !moduloActivo(empresa, "sheq")) return; iniciarAvisosSheq({ usuario, empresaId, datos: () => ({ documentos, contratos }), nombreEntidad, nombreContrato, puedeEditar, abrirDocumento: id => {const item=documentos.find(d=>d.id===id);if(item && puedeEditar) abrirDocumento(item);}, verDocumentos: abrirListaDocumentos, ambito: usuario.rol === "admin_empresa" ? `${empresa.nombre || "Empresa"} · Todas sus sucursales` : nombreSucursal(usuario.sucursalId) }); });

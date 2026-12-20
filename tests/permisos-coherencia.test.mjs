@@ -65,6 +65,7 @@ test("cambiar estado valida rol, empresa y sucursal antes de modificar Auth o Fi
           const cambios = [];
           const ejecutar = vm.runInNewContext(`${helper}; (async request => {${handler}})`, {
             obtenerSolicitante: async () => solicitante, texto: valor => valor, HttpsError,
+            require:()=>({guardarUsuario:async()=>cambios.push('perfil')}),
             exigirAutenticacionReciente() {}, exigirEmpresaOperativa: async () => {}, registrarAuditoria: async () => {},
             db: { collection: () => ({ doc: () => ({ get: async () => ({ exists: true, data: () => objetivo }), update: async () => cambios.push("perfil") }) }) },
             auth: { getUser: async () => ({ disabled: false }), updateUser: async () => cambios.push("cuenta"), revokeRefreshTokens: async () => {} },

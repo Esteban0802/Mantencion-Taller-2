@@ -1,0 +1,27 @@
+/* Mayor espacio y una sola zona de desplazamiento para elegir requisitos. */
+#modalContrato .sheq-modal-contrato{width:1180px;max-width:calc(100vw - 40px)!important;max-height:94dvh!important;scroll-padding-top:120px}
+#modalContrato .sheq-form{gap:20px;padding-top:0}
+#modalContrato .sheq-form>label{font-size:14px;gap:8px}
+#modalContrato .sheq-requisitos-selector{padding:18px;border:1px solid #d3e3ef;border-radius:15px;background:#fff;gap:10px}
+#modalContrato .sheq-requisitos-selector>span{font-size:15px;color:#173b56}
+#modalContrato .sheq-requisitos-trigger{min-height:50px;font-size:14px;background:#f4f9ff}
+#modalContrato .sheq-requisitos-menu{position:static;z-index:auto;max-height:none;overflow:visible;box-shadow:none;border:0;padding:0;margin:4px 0;scroll-margin-top:120px}
+#modalContrato .sheq-requisitos-menu[hidden]{display:none}
+#modalContrato .sheq-requisitos-menu-header{position:static;margin:0 0 14px;padding:12px 0;background:transparent;font-size:14px}
+#modalContrato .sheq-requisitos-menu-header button{min-height:36px;padding:8px 12px;font-size:12px;width:auto;flex:0 0 auto}
+#modalContrato .sheq-requisitos-filtros{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:end;padding:14px;margin-bottom:16px;border:1px solid #d8e7f2;border-radius:12px;background:#f3f8fd}
+#modalContrato .sheq-requisitos-busqueda{font-size:12px}
+#modalContrato .sheq-requisitos-solo{display:flex;align-items:center;gap:8px;min-height:44px;white-space:nowrap;font-size:12px}
+#modalContrato .sheq-requisitos-solo input{width:18px;min-width:18px;min-height:18px;height:18px;accent-color:#087dd8}
+#modalContrato .sheq-requisitos-filtros>small{grid-column:1/-1;font-size:11px;color:#5d7b92}
+#modalContrato .sheq-requisito-manual{padding:12px;margin-bottom:14px;background:#fafcff;border-color:#d9e7f1}
+#modalContrato .sheq-requisitos-opciones{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+#modalContrato .sheq-requisitos-grupo{padding:14px;border-radius:12px;background:#fbfdff}
+#modalContrato .sheq-requisitos-grupo h4{font-size:13px;line-height:1.5;margin-bottom:10px;color:#075d9f}
+#modalContrato .sheq-requisitos-grupo label{min-height:38px;box-sizing:border-box;padding:9px 6px!important;font-size:12px;line-height:1.5;gap:10px!important}
+#modalContrato .sheq-requisitos-grupo label:has(input:checked){background:#eaf5ff;color:#164a73;border-radius:8px}
+#modalContrato .sheq-requisitos-grupo input[type=checkbox]{flex-basis:18px!important;width:18px!important;min-width:18px!important;max-width:18px!important;height:18px!important;min-height:18px!important;max-height:18px!important}
+#modalContrato .sheq-requisitos-grupo[hidden],#modalContrato .sheq-requisitos-grupo label[hidden]{display:none!important}
+#modalContrato .sheq-form-actions{position:sticky;bottom:-24px;z-index:12;padding:16px 0 12px;margin-top:8px;background:#f5f9ff;border-top:1px solid #ccdeed}
+@media(max-width:1000px){#modalContrato .sheq-requisitos-opciones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#modalContrato .sheq-modal-contrato{max-width:calc(100vw - 16px)!important;max-height:94dvh!important}#modalContrato .sheq-requisitos-selector{padding:12px}#modalContrato .sheq-requisitos-opciones{grid-template-columns:1fr}#modalContrato .sheq-requisitos-filtros{grid-template-columns:1fr}#modalContrato .sheq-requisitos-menu-header{align-items:flex-start;flex-wrap:wrap}#modalContrato .sheq-form-actions{bottom:-18px}#modalContrato .sheq-requisitos-trigger{font-size:12px}}

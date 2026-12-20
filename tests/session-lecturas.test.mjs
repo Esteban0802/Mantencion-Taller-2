@@ -80,6 +80,18 @@ test("una empresa en cancelación sigue bloqueando a trabajadores y deriva al ad
   await admin.verificar();assert.ok(admin.rutas.includes("empresa-admin.html?id=e"));
 });
 
+test('la sesión bloquea una empresa en recuperación antes de abrir sus módulos',async()=>{
+ let perfil;const e=entorno(ref=>Promise.resolve(snapshot(ref.path.startsWith('usuarios/')?perfil:ref.path.startsWith('recuperacionesEmpresas/')?{bloqueada:true}:{activa:true})));perfil=e.perfil;
+ await e.verificar();assert.equal(e.cierres(),1);assert.ok(e.avisos.some(m=>m.includes('recuperación')));
+});
+test('respaldos pueden exigir identidad de cinco minutos sin cambiar el plazo general',async()=>{
+ const e=entorno();let preguntas=0,confirmaciones=0,refrescos=0;
+ e.auth.currentUser.email='ficticio@example.invalid';e.auth.currentUser.getIdTokenResult=async()=>({claims:{auth_time:Math.floor(Date.now()/1000)-600}});e.auth.currentUser.getIdToken=async force=>{assert.equal(force,true);refrescos++;};
+ e.contexto.window.OverTrackUI={solicitarTexto:async()=>{preguntas++;return 'ficticia';}};e.contexto.EmailAuthProvider.credential=()=>({});e.contexto.reauthenticateWithCredential=async()=>{confirmaciones++;};
+ assert.equal(await e.contexto.reautenticarAccionCritica('acción general'),true);assert.equal(preguntas,0);
+ assert.equal(await e.contexto.reautenticarAccionCritica('respaldo',5),true);assert.equal(preguntas,1);assert.equal(confirmaciones,1);assert.equal(refrescos,1);
+});
+
 test("una lectura antigua que termina después del cierre no elimina una petición nueva",async()=>{
   const antigua=pendiente(),nueva=pendiente();let llamadas=0;
   const e=entorno(()=>++llamadas===1?antigua.promesa:nueva.promesa);

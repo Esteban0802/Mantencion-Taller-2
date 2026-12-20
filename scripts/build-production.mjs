@@ -1,11 +1,12 @@
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
+import { createHash } from "node:crypto";
 
 const raiz = process.cwd();
 const destino = path.join(raiz, "dist");
 const carpetasPublicas = ["css", "img", "js"];
-const archivosPublicos = [];
+const archivosPublicos = ["manifest.webmanifest", ".htaccess"];
 const cspGitHubPages = "default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://firebasestorage.googleapis.com https://*.googleapis.com https://*.googleusercontent.com; font-src 'self' data:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; media-src 'self' blob: https://firebasestorage.googleapis.com https://*.googleapis.com; worker-src 'self' blob:; manifest-src 'self'; upgrade-insecure-requests";
 const dependenciasPublicas = [
   ["node_modules/chart.js/dist/chart.umd.min.js", "chart.umd.min.js"],
@@ -101,6 +102,38 @@ for (const archivo of (await readdir(destino)).filter(nombre => nombre.endsWith(
 }
 
 await validarReferenciasLocales();
+
+// Apache aplica FilesMatch también a los módulos en subcarpetas.
+// Una regla demasiado amplia puede impedir que cargue el acceso aunque exista el JS.
+const apache = await readFile(path.join(destino, '.htaccess'), 'utf8');
+const denegaciones = [...apache.matchAll(/<FilesMatch "([^"]+)">\s*Require all denied\s*<\/FilesMatch>/g)].map(m => new RegExp(m[1]));
+async function validarAccesoPublico(dir) {
+  for (const entry of await readdir(dir, {withFileTypes:true})) {
+    const file=path.join(dir,entry.name);
+    if(entry.isDirectory()) await validarAccesoPublico(file);
+    else if(/\.(js|css|html)$/.test(entry.name) && denegaciones.some(r=>r.test(entry.name))) {
+      throw new Error(`La configuración de Apache bloquearía el archivo público ${path.relative(destino,file)}.`);
+    }
+  }
+}
+await validarAccesoPublico(destino);
+
+// Identifica el contenido publicado para avisar a pestañas antiguas sin recargarlas.
+const fingerprint = createHash('sha256');
+async function identificar(dir) {
+  for (const entry of (await readdir(dir, {withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) await identificar(file);
+    else { fingerprint.update(path.relative(destino,file)); fingerprint.update(await readFile(file)); }
+  }
+}
+await identificar(destino);
+const version = fingerprint.digest('hex').slice(0,20);
+for (const file of (await readdir(destino)).filter(name=>name.endsWith('.html') && name!=='corporativa.html')) {
+  const target = path.join(destino,file);
+  await writeFile(target,(await readFile(target,'utf8')).replace('name="vectaria-version" content="desarrollo"',`name="vectaria-version" content="${version}"`));
+}
+await writeFile(path.join(destino,'pwa-version.json'), JSON.stringify({version}));
 
 const incluidos = await readdir(destino);
 console.log(`Paquete de producción creado en ${destino}`);

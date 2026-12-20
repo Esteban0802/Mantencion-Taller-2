@@ -24,6 +24,7 @@ async function conciliarReservas({ db, bucket, ahora = Date.now(), registrarErro
       }
       resultado.revisadas++;
       try {
+        if (await require('./guardia-recuperacion').bloqueada(db, empresaId)) continue;
         let eliminar;
         try {
           const [metadata] = await bucket.file(carga.ruta).getMetadata();

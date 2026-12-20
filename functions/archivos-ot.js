@@ -22,7 +22,8 @@ async function exigirContextoArchivo({ db, usuario, otId }) {
     rechazar("permission-denied", "No puedes modificar archivos de otra empresa o sucursal.");
   }
   const empresa = await db.collection("empresas").doc(orden.empresaId).get();
-  if (!empresa.exists || empresa.data().activa === false || ESTADOS_BLOQUEADOS.has(empresa.data().suscripcion?.estado)) {
+  await require('./guardia-recuperacion').exigirDisponible(db, usuario.empresaId);
+  if (!empresa.exists || require("./prueba-gratuita").vencida(empresa.data()) || empresa.data().activa === false || ESTADOS_BLOQUEADOS.has(empresa.data().suscripcion?.estado)) {
     rechazar("failed-precondition", "La empresa está inactiva o en cancelación. Solo permite consultar y descargar archivos.");
   }
   if (orden.cerrada === true || String(orden.estado || "").toUpperCase() === "CERRADA") {
@@ -103,7 +104,7 @@ async function subirArchivoOT({ db, bucket, usuario, datos }) {
   const hash = crypto.createHash("sha256").update(bytes).digest("hex");
   let metadata = await metadataOpcional(archivo);
   if (!metadata) {
-    metadata = await subirConCuota({ db, bucket, empresaId, ruta, bytes, uid: usuario.uid, hash,
+    metadata = await subirConCuota({ db, bucket, empresaId, sucursalId:orden.sucursalId, ruta, bytes, uid: usuario.uid, hash,
       cacheControl: datos.contentType.startsWith("image/") ? "private, max-age=3600" : undefined,
       contentType: datos.contentType, verificar: async () => {
         const { orden: vigente } = await exigirContextoArchivo({ db, usuario, otId: datos.otId });

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#081b2c">
+  <title>Vectaria | Tu operación, en una misma dirección</title>
+  <meta name="description" content="Conecta Taller, Bodega, SHEQ y Programación en Vectaria. Todos los módulos, planes por sucursal y 30 días de prueba con explicación inicial incluida.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Vectaria | Tu operación, en una misma dirección">
+  <meta property="og:description" content="Un espacio para coordinar tu servicio técnico. Taller, Bodega, SHEQ y Programación conectados, con capacidad independiente por sucursal.">
+  <link rel="icon" type="image/png" href="img/vectaria-favicon-official.png">
+  <link rel="stylesheet" href="css/corporativa.css?v=20261215-1">
+  <script type="module" src="js/corporativa.js?v=20261215-1"></script>
+</head>
+<body data-contacto="" data-app-url="index.html">
+  <a class="skip-link" href="#principal">Saltar al contenido</a>
+  <header class="site-header">
+    <div class="container nav-bar">
+      <a class="brand" href="#inicio" aria-label="Vectaria, inicio"><img src="img/vectaria-logo-official.png" width="950" height="220" alt="Vectaria. Tu operación, en una misma dirección."></a>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navegacion" aria-label="Abrir menú"><span></span><span></span><span></span></button>
+      <nav id="navegacion" aria-label="Navegación principal">
+        <a href="#modulos">La plataforma</a><a href="#sucursales">Por qué Vectaria</a><a href="#planes">Planes</a><a href="#preguntas">Preguntas</a>
+        <a class="nav-login" data-acceso href="index.html">Ingresar <span aria-hidden="true">↗</span></a>
+        <a class="button button-small" href="#prueba">Conocer la prueba <span aria-hidden="true">→</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="principal">
+    <section class="hero" id="inicio" aria-labelledby="titulo-principal">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="container hero-layout">
+        <div class="hero-copy">
+          <p class="eyebrow light"><span class="status-dot"></span> Gestión para servicios técnicos</p>
+          <h1 id="titulo-principal">Tu operación,<br>en una misma<br><span>dirección.</span></h1>
+          <p class="hero-description">Taller, Bodega, SHEQ y Programación conectados. Deja de buscar la información en distintos lugares y empieza a coordinarla en Vectaria.</p>
+          <div class="hero-actions"><a class="button" href="#modulos">Conoce la plataforma <span aria-hidden="true">→</span></a><a class="button button-ghost" href="#planes">Explorar planes</a><a class="button button-ghost" data-instalar-app href="index.html?instalar=1">Instalar Vectaria <span aria-hidden="true">↓</span></a></div>
+          <div class="hero-proof"><span><i data-icon="check"></i> Todos los módulos incluidos</span><span><i data-icon="check"></i> Contratación por sucursal</span></div>
+        </div>
+        <div class="hero-product">
+          <div class="product-caption"><span class="status-dot"></span> Una vista de tu operación <span>VECTARIA / 01</span></div>
+          <div class="app-preview" aria-label="Pantalla real de Vectaria con datos ficticios">
+            <div class="preview-bar"><div class="window-dots"><b></b><b></b><b></b></div><span>Órdenes de Taller · Demostración</span><i data-icon="lock"></i></div>
+            <button class="hero-capture" type="button" data-captura="taller" aria-label="Ampliar la captura de Taller"><img src="img/corporativa/taller.jpg" width="1440" height="900" alt="Pantalla real de Órdenes de Trabajo en Vectaria con cuatro órdenes ficticias de demostración" fetchpriority="high"><span class="capture-hint">Ampliar vista <i data-icon="expand"></i></span></button>
+          </div>
+          <div class="product-note"><i data-icon="layers"></i><div><strong>Una empresa. Cada sucursal, su espacio.</strong><span>Usuarios, trabajos y repuestos con su propio alcance.</span></div></div>
+          <p class="illustration-note">Pantalla real de Vectaria · datos ficticios de demostración.</p>
+        </div>
+      </div>
+      <div class="container hero-bottom"><span>DISEÑADO PARA CONECTAR</span><div>TALLER <b>+</b> TERRENO <b>+</b> BODEGA <b>+</b> DOCUMENTACIÓN</div><a href="#modulos" aria-label="Explorar los módulos"><i data-icon="down"></i></a></div>
+    </section>
+
+    <section class="section modules-section" id="modulos" aria-labelledby="titulo-modulos">
+      <div class="container">
+        <div class="section-heading split-heading"><div><p class="eyebrow">Una plataforma, distintas áreas</p><h2 id="titulo-modulos">Cada equipo tiene su tarea.<br>Todos comparten el rumbo.</h2></div><p>Desde la orden de trabajo hasta la evidencia de un retiro. Organiza cada área con herramientas pensadas para su función. Explora las pantallas reales con datos de demostración.</p></div>
+        <div class="module-tabs" role="tablist" aria-label="Explorar módulos">
+          <button role="tab" id="tab-taller" aria-selected="true" aria-controls="panel-modulo" data-modulo="taller"><i data-icon="tool"></i> Taller</button>
+          <button role="tab" id="tab-bodega" aria-selected="false" aria-controls="panel-modulo" tabindex="-1" data-modulo="bodega"><i data-icon="box"></i> Bodega e inventario</button>
+          <button role="tab" id="tab-sheq" aria-selected="false" aria-controls="panel-modulo" tabindex="-1" data-modulo="sheq"><i data-icon="shield"></i> SHEQ</button>
+          <button role="tab" id="tab-programacion" aria-selected="false" aria-controls="panel-modulo" tabindex="-1" data-modulo="programacion"><i data-icon="calendar"></i> Programación</button>
+        </div>
+        <div id="panel-modulo" class="module-panel" role="tabpanel" aria-labelledby="tab-taller" tabindex="0">
+          <div class="module-copy"><span class="module-number" data-module-number>01 / TALLER</span><h3 data-module-title>El trabajo avanza.<br>La información también.</h3><p data-module-description>Da seguimiento a las órdenes de Taller, sus etapas, avances y evidencias. Cada persona trabaja de acuerdo con los permisos de su perfil.</p><ul class="check-list" data-module-features><li>Órdenes y etapas de trabajo</li><li>Fotografías, documentos y comentarios</li><li>Seguimiento de avances y aprobaciones</li></ul><a class="text-link" href="#prueba">Conócelo en la prueba gratuita <span aria-hidden="true">↗</span></a></div>
+          <div class="module-visual" data-module-visual></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section clarity-section" id="sucursales" aria-labelledby="titulo-sucursales">
+      <div class="container">
+        <div class="section-heading centered"><p class="eyebrow">Más claridad para tu operación</p><h2 id="titulo-sucursales">Menos información dispersa.<br>Más contexto para decidir.</h2><p>Una estructura que acompaña a tu equipo y respeta la forma en que trabaja cada sucursal.</p></div>
+        <div class="benefit-grid">
+          <article class="benefit-card"><div class="feature-icon"><i data-icon="layers"></i></div><span class="card-index">01</span><h3>Cada sucursal, su espacio</h3><p>Contrata la capacidad que necesita cada sucursal. Sus órdenes, repuestos y trabajadores asignados mantienen su propio alcance.</p><div class="branch-example" aria-hidden="true"><span>Empresa</span><div><b>Sucursal A</b><b>Sucursal B</b></div></div></article>
+          <article class="benefit-card"><div class="feature-icon"><i data-icon="users"></i></div><span class="card-index">02</span><h3>El acceso que corresponde</h3><p>Bodega, Planificación, SHEQ, Taller y administración: cada perfil tiene sus funciones y permisos dentro de la plataforma.</p><div class="role-tags" aria-hidden="true"><span>Bodega</span><span>Planificador</span><span>SHEQ</span><span>Jefe de Taller</span></div></article>
+          <article class="benefit-card"><div class="feature-icon"><i data-icon="history"></i></div><span class="card-index">03</span><h3>El respaldo de lo que pasó</h3><p>Consulta movimientos, responsables y evidencias en los procesos que los registran. La información conserva el contexto del trabajo.</p><div class="trace-example" aria-hidden="true"><span>Recepción</span><b></b><span>Retiro</span><b></b><span>Historial</span></div></article>
+        </div>
+        <div class="backup-band"><div class="backup-symbol"><i data-icon="shield"></i></div><div><p class="eyebrow light">Continuidad de la información</p><h3>Respaldo para volver a una fecha disponible.</h3><p>Copias diarias, historial previsto de 14 días y recuperación por empresa gestionada por nuestro equipo.</p></div><button class="text-link light-link" type="button" data-dialog="respaldo">Cómo funciona <span aria-hidden="true">↗</span></button></div>
+      </div>
+    </section>
+
+    <section class="section pricing-section" id="planes" aria-labelledby="titulo-planes">
+      <div class="container">
+        <div class="section-heading split-heading"><div><p class="eyebrow">Crece a tu ritmo</p><h2 id="titulo-planes">Todos los módulos.<br>El plan de tu sucursal.</h2></div><p>Elige por usuarios, órdenes y espacio. Las funcionalidades actuales de Vectaria están incluidas en los tres planes.</p></div>
+        <div class="pricing-notice"><i data-icon="check"></i><span>Un plan por sucursal · precios netos mensuales en pesos chilenos · sin compromiso anual obligatorio</span></div>
+        <div class="pricing-grid" id="planes-publicos"></div>
+        <div class="capacity-note"><i data-icon="plus"></i><div><strong>¿Necesitas un poco más?</strong><p>Amplía usuarios, OT de Taller, OS de Servicio o almacenamiento mediante paquetes acordados para tu sucursal.</p></div><button class="text-link" type="button" data-dialog="ampliaciones">Ver ampliaciones <span aria-hidden="true">↗</span></button></div>
+        <p class="pricing-footnote">Los cupos de OT y OS cuentan nuevas creaciones por mes calendario de Chile. Los movimientos de órdenes existentes no consumen otra orden. El almacenamiento es acumulado y se calcula en GiB. Los planes no comparten capacidad entre sucursales.</p>
+      </div>
+    </section>
+
+    <section class="trial-section" id="prueba" aria-labelledby="titulo-prueba">
+      <div class="container trial-layout">
+        <div class="trial-copy"><p class="eyebrow light"><span class="status-dot"></span> Empieza con tu propia operación</p><h2 id="titulo-prueba">30 días para conocer<br>Vectaria desde dentro.</h2><p>Prueba todos los módulos con una sucursal y las capacidades de Esencial. Incluimos una explicación inicial coordinada de hasta una hora, sin costo.</p><button class="button button-lime" type="button" data-contactar="Prueba gratuita de Vectaria">Quiero conocer la prueba <span aria-hidden="true">→</span></button><span class="trial-fineprint">Sin cobro automático. La activación se coordina con nuestro equipo.</span></div>
+        <div class="trial-steps"><article><span>01</span><div><h3>Conversemos de tu sucursal</h3><p>Conocemos tu operación y coordinamos la puesta en marcha.</p></div></article><article><span>02</span><div><h3>Te acompañamos al comenzar</h3><p>Orientamos la configuración, los perfiles y el uso de los módulos principales.</p></div></article><article><span>03</span><div><h3>Decide con la experiencia</h3><p>Si contratas, conservas la información y eliges la capacidad que necesites.</p></div></article></div>
+      </div>
+    </section>
+
+    <section class="section faq-section" id="preguntas" aria-labelledby="titulo-preguntas"><div class="container faq-layout"><div class="section-heading"><p class="eyebrow">Antes de empezar</p><h2 id="titulo-preguntas">Las cosas claras,<br>desde el principio.</h2><p>Estas son algunas de las preguntas que te puedes estar haciendo.</p></div><div class="faq-list">
+      <details><summary>¿Vectaria sirve para Taller y para Servicio en terreno?<span aria-hidden="true">+</span></summary><p>Sí. Taller permite seguir las órdenes y sus avances. Bodega distingue el inventario de Taller y los repuestos de Servicio en terreno, con sus recepciones, retiros y devoluciones. Cada área mantiene sus permisos y su forma de trabajo.</p></details>
+      <details><summary>¿Todos los planes incluyen SHEQ y Programación?<span aria-hidden="true">+</span></summary><p>Sí. Todos incluyen los módulos actuales. Los planes cambian en usuarios activos, OT nuevas de Taller, OS nuevas de Servicio y almacenamiento por sucursal.</p></details>
+      <details><summary>¿Qué incluye exactamente la prueba gratuita?<span aria-hidden="true">+</span></summary><p>30 días, una sucursal, todos los módulos y capacidades de Esencial: 10 usuarios, 75 OT nuevas de Taller por mes, 100 OS nuevas de Servicio por mes y 25 GB. También incluye una explicación inicial coordinada de hasta una hora. Las migraciones y cargas masivas se acuerdan por separado.</p></details>
+      <details><summary>¿Qué ocurre cuando termina la prueba?<span aria-hidden="true">+</span></summary><p>No se genera un cobro ni se elimina tu información automáticamente. Las nuevas operaciones quedan bloqueadas y se conserva la consulta y exportación según los permisos del perfil. Para continuar operando se coordina la contratación. Los contadores del mes y el espacio utilizado se conservan.</p></details>
+      <details><summary>¿Puedo incorporar otras sucursales?<span aria-hidden="true">+</span></summary><p>Sí, al contratar. Cada sucursal tiene su propio plan, usuarios y capacidades. La administración de empresa conserva su alcance sobre las sucursales que le corresponden. La prueba gratuita incluye una sola sucursal.</p></details>
+      <details><summary>¿Necesito instalar algo? ¿Puedo trabajar sin conexión?<span aria-hidden="true">+</span></summary><p>Puedes utilizar Vectaria desde el navegador o instalarla en dispositivos compatibles con Android, Windows y iPhone/iPad para acceder desde su icono, sin abrir el navegador manualmente.</p><p>La instalación es opcional. Ambas formas utilizan tu misma cuenta y los mismos datos. Para consultar información, registrar operaciones y subir archivos necesitas conexión a internet; actualmente no incluye trabajo sin conexión.</p></details>
+      <details><summary>¿Cómo funciona el soporte?<span aria-hidden="true">+</span></summary><p>La atención está prevista todos los días de 18:30 a 20:30, hora de Chile, por correo. Las solicitudes pueden enviarse a cualquier hora y la primera respuesta se entrega dentro de 24 horas. El tiempo de solución depende del caso. Una incidencia de la mañana puede revisarse durante la tarde.</p></details>
+    </div></div></section>
+
+    <section class="contact-section" id="contacto"><div class="container contact-layout"><div><p class="eyebrow">Demos el siguiente paso</p><h2>Conversemos de tu operación.</h2><p>El primer paso es conocer cómo trabaja tu sucursal.</p></div><button class="button" type="button" data-contactar="Consulta sobre Vectaria">Contactar a Vectaria <span aria-hidden="true">↗</span></button></div></section>
+  </main>
+
+  <footer class="site-footer"><div class="container"><div class="footer-main"><div><a class="brand footer-brand" href="#inicio"><img src="img/vectaria-logo-official.png" width="950" height="220" alt="Vectaria"></a><p>Conecta las áreas.<br>Mantén el rumbo.</p></div><div class="footer-links"><strong>Explora</strong><a href="#modulos">La plataforma</a><a href="#planes">Planes por sucursal</a><a href="#prueba">Prueba gratuita</a></div><div class="footer-links"><strong>Conecta</strong><a data-acceso href="index.html">Ingresar a Vectaria ↗</a><a data-instalar-app href="index.html?instalar=1">Instalar Vectaria ↓</a><a href="#contacto">Contacto</a><span>Atención diaria · 18:30 a 20:30<br>Hora de Chile</span></div></div><div class="footer-bottom"><span>© <span id="anio">2026</span> Vectaria.</span><div><button type="button" data-dialog="condiciones">Condiciones del servicio</button><button type="button" data-dialog="privacidad">Privacidad</button><a href="#inicio">Volver arriba ↑</a></div></div></div></footer>
+
+  <dialog class="corporate-dialog" id="informacion" aria-labelledby="dialog-title"><header><div><span class="eyebrow light">Vectaria</span><h2 id="dialog-title"></h2></div><button type="button" data-cerrar aria-label="Cerrar ventana">×</button></header><div id="dialog-content" class="dialog-content"></div></dialog>
+  <noscript><p class="noscript-note">Activa JavaScript para explorar las vistas de módulos y consultar las tarjetas de precios. Los planes disponibles son Esencial ($390.000), Profesional ($790.000) y Operación ($1.200.000), netos mensuales por sucursal.</p></noscript>
+</body>
+</html>

@@ -60,3 +60,5 @@ outputs/
 tmp/
 
 gitignore-seguro.txt
+
+/dist-corporativa/

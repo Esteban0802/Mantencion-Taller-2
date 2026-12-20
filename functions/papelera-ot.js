@@ -40,7 +40,7 @@ async function moverOT({ db, usuario, otId, restaurar = false }) {
     const empresa = await tx.get(db.collection("empresas").doc(usuario.empresaId));
     const sucursal = await tx.get(db.collection("sucursales").doc(usuario.sucursalId));
     const estado = empresa.data()?.suscripcion?.estado;
-    if (!empresa.exists || empresa.data().activa === false || ESTADOS_BLOQUEADOS.includes(estado) ||
+    if (!empresa.exists || require("./prueba-gratuita").vencida(empresa.data()) || empresa.data().activa === false || ESTADOS_BLOQUEADOS.includes(estado) ||
         !sucursal.exists || sucursal.data().activa !== true || sucursal.data().empresaId !== usuario.empresaId) {
       throw new HttpsError("failed-precondition", "La empresa o sucursal no permite esta operación.");
     }
@@ -73,6 +73,7 @@ async function moverOT({ db, usuario, otId, restaurar = false }) {
 }
 
 async function eliminarDefinitivamenteOT({ db, bucket, usuario, otId, automatico = false, ahora = Date.now() }) {
+  await require('./guardia-recuperacion').exigirDisponible(db, usuario?.empresaId);
   if (usuario?.activo !== true || usuario.rol !== "jefe_taller" || !usuario.empresaId || !usuario.sucursalId) {
     throw new HttpsError("permission-denied", "Solo el Jefe de Taller de la sucursal puede eliminar esta OT.");
   }
@@ -98,7 +99,7 @@ async function eliminarDefinitivamenteOT({ db, bucket, usuario, otId, automatico
     if (original.exists) throw new HttpsError("failed-precondition", "La OT está activa y no puede eliminarse desde la papelera.");
     const empresa = await tx.get(db.collection("empresas").doc(usuario.empresaId));
     const sucursal = await tx.get(db.collection("sucursales").doc(usuario.sucursalId));
-    if (!empresa.exists || empresa.data().activa === false || ESTADOS_BLOQUEADOS.includes(empresa.data().suscripcion?.estado) ||
+    if (!empresa.exists || require("./prueba-gratuita").vencida(empresa.data()) || empresa.data().activa === false || ESTADOS_BLOQUEADOS.includes(empresa.data().suscripcion?.estado) ||
         !sucursal.exists || sucursal.data().activa !== true || sucursal.data().empresaId !== usuario.empresaId) {
       throw new HttpsError("failed-precondition", "La empresa o sucursal no permite esta operación.");
     }
@@ -142,6 +143,7 @@ async function procesarPapelera({ db, bucket, ahora = Date.now(), eliminar = eli
     for (const documento of pagina.docs) {
       try {
         const datos = documento.data();
+        if (await require('./guardia-recuperacion').bloqueada(db, datos.empresaId)) continue;
         if (fechaMs(datos.eliminadoEn) === null) continue;
         await db.runTransaction(async tx => {
           const actual = await tx.get(documento.ref);

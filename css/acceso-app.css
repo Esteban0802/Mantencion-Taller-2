@@ -1,0 +1,44 @@
+/* Base opaca de acceso: el lienzo de la app instalada no depende del fondo fijo. */
+html.vectaria-acceso {
+  background-color: #071426;
+  color-scheme: dark;
+  min-height: 100%;
+}
+html.vectaria-acceso body.login-overtrack {
+  background-color: #071426 !important;
+  background-attachment: scroll !important;
+  min-height: 100vh;
+  min-height: 100svh;
+  -webkit-text-size-adjust: 100%;
+}
+.vectaria-acceso .login-wrapper {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+.vectaria-acceso .login-panel {
+  background: #0f1e30 !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.vectaria-acceso .login-brand-composite,
+.vectaria-acceso .login-brand-layer {
+  filter: none;
+  mix-blend-mode: normal;
+}
+@media (max-width: 768px) {
+  html.vectaria-acceso body.login-overtrack {
+    margin: 0;
+    padding: 0;
+  }
+  .vectaria-acceso body.login-overtrack .login-wrapper {
+    width: 100% !important;
+    padding-top: max(22px, env(safe-area-inset-top, 0px)) !important;
+    padding-right: max(16px, env(safe-area-inset-right, 0px)) !important;
+    padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)) !important;
+    box-sizing: border-box;
+  }
+  .vectaria-acceso .login-panel input {
+    font-size: 16px;
+  }
+}
